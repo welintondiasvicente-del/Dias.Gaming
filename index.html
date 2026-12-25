@@ -1,0 +1,2601 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#080B0F">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>O DIAS — EFOOTBALL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ============ TOKENS ============ */
+:root{
+  --bg:#080B0F;
+  --bg-grad:#0C1219;
+  --panel:#111820;
+  --panel-hi:#161F29;
+  --panel-line:#212C38;
+  --gold:#F2B705;
+  --gold-dim:#8A6E14;
+  --grass:#1FA160;
+  --grass-dim:#12603A;
+  --red:#E5484D;
+  --red-dim:#7A2528;
+  --cyan:#38BDF8;
+  --text:#E9EEF3;
+  --text-dim:#93A1AF;
+  --text-mute:#5A6675;
+  --radius:16px;
+  --radius-sm:10px;
+  --shadow:0 8px 24px rgba(0,0,0,.35);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(ellipse 900px 500px at 20% -10%, rgba(31,161,96,.10), transparent 60%),
+    radial-gradient(ellipse 700px 500px at 100% 0%, rgba(242,183,5,.06), transparent 55%),
+    var(--bg);
+  color:var(--text);
+  font-family:'Inter',system-ui,sans-serif;
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4,.display{font-family:'Rajdhani',sans-serif; letter-spacing:.02em; font-weight:700; margin:0;}
+.mono{font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums;}
+::selection{background:rgba(242,183,5,.3);}
+button{font-family:inherit; cursor:pointer;}
+input,select,textarea{font-family:inherit;}
+a{color:inherit;}
+:focus-visible{outline:2px solid var(--gold); outline-offset:2px;}
+@media (prefers-reduced-motion: reduce){ *{animation-duration:.001ms !important; transition-duration:.001ms !important;} }
+
+/* ============ LAYOUT SHELL ============ */
+.app{max-width:1180px; margin:0 auto; padding:0 16px 96px; min-height:100vh;}
+.topbar{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:18px 16px 14px; position:sticky; top:0; z-index:40;
+  background:linear-gradient(180deg, rgba(8,11,15,.97) 70%, rgba(8,11,15,0));
+  backdrop-filter:blur(6px);
+  margin:0 -16px;
+}
+.brand{display:flex; align-items:center; gap:10px;}
+.brand .mark{
+  width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(135deg, var(--grass), var(--grass-dim));
+  box-shadow:0 0 0 1px rgba(255,255,255,.06) inset, 0 6px 16px rgba(31,161,96,.35);
+  font-size:19px;
+}
+.brand .name{font-size:19px; line-height:1; text-transform:uppercase;}
+.brand .name b{color:var(--gold);}
+.brand .tag{font-size:10px; color:var(--text-mute); letter-spacing:.16em; text-transform:uppercase; margin-top:2px;}
+.topbar-actions{display:flex; gap:8px;}
+.icon-btn{
+  width:36px; height:36px; border-radius:10px; border:1px solid var(--panel-line); background:var(--panel);
+  color:var(--text-dim); display:flex; align-items:center; justify-content:center; font-size:16px;
+}
+
+/* desktop side nav / mobile bottom nav */
+.nav{display:flex; gap:6px;}
+.nav-item{
+  display:flex; flex-direction:column; align-items:center; gap:3px; justify-content:center;
+  flex:1; padding:9px 1px 8px; border:none; background:none; color:var(--text-mute);
+  font-size:9.5px; letter-spacing:.02em; text-transform:uppercase; font-weight:600; border-radius:12px;
+}
+.nav-item .ic{font-size:19px; line-height:1;}
+.nav-item.active{color:var(--gold);}
+.nav-bottom{
+  position:fixed; left:0; right:0; bottom:0; z-index:50;
+  background:rgba(12,17,23,.92); backdrop-filter:blur(10px);
+  border-top:1px solid var(--panel-line);
+  padding:6px 10px calc(6px + var(--safe-bottom));
+}
+.nav-bottom .nav{max-width:1180px; margin:0 auto;}
+@media (min-width:860px){
+  .nav-bottom{display:none;}
+  .topbar{align-items:center;}
+  .nav-top{display:flex; gap:4px; margin-left:22px;}
+  .nav-top .nav-item{flex:none; flex-direction:row; padding:9px 16px; border-radius:999px; gap:7px; font-size:12px;}
+  .nav-top .nav-item.active{background:var(--panel); box-shadow:0 0 0 1px var(--panel-line) inset;}
+  .app{padding-bottom:40px;}
+}
+@media (max-width:859px){ .nav-top{display:none;} }
+
+.view{display:none; animation:fadein .25s ease;}
+.view.active{display:block;}
+@keyframes fadein{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;}}
+
+/* ============ PRIMITIVES ============ */
+.section-title{display:flex; align-items:baseline; justify-content:space-between; margin:26px 0 12px;}
+.section-title h2{font-size:15px; text-transform:uppercase; letter-spacing:.1em; color:var(--text-dim);}
+.section-title .eyebrow{font-size:11px; color:var(--text-mute);}
+.card{
+  background:var(--panel); border:1px solid var(--panel-line); border-radius:var(--radius);
+  padding:16px;
+}
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  padding:12px 18px; border-radius:12px; border:1px solid var(--panel-line); background:var(--panel-hi);
+  color:var(--text); font-weight:600; font-size:14px; transition:transform .12s ease;
+}
+.btn:active{transform:scale(.97);}
+.btn-primary{background:linear-gradient(135deg, var(--gold), #c99604); border-color:transparent; color:#181200;}
+.btn-grass{background:linear-gradient(135deg, var(--grass), var(--grass-dim)); border-color:transparent; color:#052013;}
+.btn-danger{background:rgba(229,72,77,.12); border-color:var(--red-dim); color:#ff9497;}
+.btn-ghost{background:transparent;}
+.btn-block{width:100%;}
+.btn-sm{padding:8px 12px; font-size:12.5px; border-radius:9px;}
+.pill{display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:600; background:var(--panel-hi); border:1px solid var(--panel-line); color:var(--text-dim);}
+.badge-up{color:#5fe0a0; background:rgba(31,161,96,.14); border-color:rgba(31,161,96,.3);}
+.badge-down{color:#ff8b8f; background:rgba(229,72,77,.12); border-color:rgba(229,72,77,.28);}
+.badge-same{color:var(--text-mute);}
+.hr{height:1px; background:var(--panel-line); margin:14px 0; border:none;}
+.field{margin-bottom:14px;}
+.field label{display:block; font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-mute); margin-bottom:6px; font-weight:600;}
+.field input, .field select, .field textarea{
+  width:100%; padding:11px 12px; border-radius:10px; background:var(--bg-grad); border:1px solid var(--panel-line);
+  color:var(--text); font-size:14.5px;
+}
+.field input:focus, .field select:focus{border-color:var(--gold);}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+.empty{padding:34px 16px; text-align:center; color:var(--text-mute);}
+.empty .ic{font-size:30px; display:block; margin-bottom:8px;}
+.shield{width:30px; height:30px; border-radius:7px; object-fit:cover; background:var(--panel-hi); border:1px solid var(--panel-line); flex-shrink:0;}
+.shield-lg{width:48px; height:48px; border-radius:10px;}
+.shield-fallback{display:flex; align-items:center; justify-content:center; font-size:15px;}
+.toast{
+  position:fixed; left:50%; bottom:90px; transform:translateX(-50%) translateY(20px); z-index:200;
+  background:var(--panel-hi); border:1px solid var(--panel-line); padding:11px 18px; border-radius:12px;
+  box-shadow:var(--shadow); font-size:13.5px; opacity:0; transition:.25s ease; pointer-events:none;
+}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+.modal-backdrop{
+  position:fixed; inset:0; background:rgba(4,6,9,.72); backdrop-filter:blur(2px); z-index:100;
+  display:flex; align-items:flex-end; justify-content:center; opacity:0; pointer-events:none; transition:opacity .2s ease;
+}
+.modal-backdrop.show{opacity:1; pointer-events:auto;}
+.modal{
+  background:var(--bg-grad); width:100%; max-width:640px; max-height:92vh; overflow:auto;
+  border-radius:20px 20px 0 0; border:1px solid var(--panel-line); border-bottom:none;
+  padding:18px 16px calc(20px + var(--safe-bottom)); transform:translateY(16px); transition:transform .2s ease;
+}
+.modal-backdrop.show .modal{transform:none;}
+@media (min-width:640px){
+  .modal-backdrop{align-items:center;}
+  .modal{border-radius:20px; border-bottom:1px solid var(--panel-line); max-height:88vh;}
+}
+.modal-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;}
+.modal-head h3{font-size:19px; text-transform:uppercase;}
+.close-x{width:32px; height:32px; border-radius:9px; background:var(--panel); border:1px solid var(--panel-line); color:var(--text-dim); font-size:16px;}
+
+/* ============ LOBBY ============ */
+.stat-strip{display:flex; gap:10px; overflow-x:auto; padding-bottom:4px; margin:0 -16px; padding-left:16px; padding-right:16px; scrollbar-width:none;}
+.stat-strip::-webkit-scrollbar{display:none;}
+.stat-chip{flex:0 0 auto; min-width:104px; background:var(--panel); border:1px solid var(--panel-line); border-radius:14px; padding:12px 14px;}
+.stat-chip .val{font-family:'JetBrains Mono',monospace; font-size:20px; font-weight:700; color:var(--gold);}
+.stat-chip .lbl{font-size:10.5px; color:var(--text-mute); text-transform:uppercase; letter-spacing:.06em; margin-top:2px;}
+
+.leader-card{
+  position:relative; overflow:hidden; border-radius:22px; padding:20px;
+  background:linear-gradient(135deg, rgba(242,183,5,.16), rgba(31,161,96,.09) 55%, rgba(56,189,248,.07)), var(--panel);
+  border:1px solid rgba(242,183,5,.4);
+  box-shadow:0 10px 32px rgba(242,183,5,.14), inset 0 1px 0 rgba(255,255,255,.05);
+}
+.leader-card::after{content:"🏆"; position:absolute; right:10px; top:4px; font-size:72px; opacity:.06;}
+.leader-top{display:flex; align-items:center; gap:14px; margin-bottom:16px;}
+.leader-crest-wrap{position:relative; width:66px; height:66px; flex-shrink:0;}
+.leader-crest-glow{position:absolute; inset:-10px; border-radius:50%; background:radial-gradient(circle, rgba(242,183,5,.5), transparent 72%); animation:leaderPulse 2.4s ease-in-out infinite;}
+.leader-crest{position:relative; display:block; width:66px; height:66px; border-radius:17px; object-fit:cover; border:2px solid rgba(242,183,5,.55); box-shadow:0 10px 20px rgba(0,0,0,.4); background:var(--panel-hi); animation:leaderFloat 3.4s ease-in-out infinite;}
+.leader-crest-placeholder{display:flex; align-items:center; justify-content:center; font-size:28px;}
+.leader-info{flex:1; min-width:0;}
+.leader-eyebrow{font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--gold); font-weight:800;}
+.leader-name{font-size:25px; margin:3px 0 0; text-transform:uppercase; font-weight:800; letter-spacing:.01em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.leader-team-name{font-size:12px; color:var(--text-mute); font-weight:600; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.leader-stats{display:grid; grid-template-columns:repeat(4,1fr); gap:8px;}
+.leader-stats div{text-align:center;}
+.leader-stats .n{font-family:'JetBrains Mono',monospace; font-size:20px; font-weight:800;}
+.leader-stats .l{font-size:9.5px; color:var(--text-mute); text-transform:uppercase; margin-top:2px; font-weight:700;}
+@keyframes leaderFloat{ 0%,100%{transform:translateY(0);} 50%{transform:translateY(-7px);} }
+@keyframes leaderPulse{ 0%,100%{opacity:.55; transform:scale(1);} 50%{opacity:1; transform:scale(1.1);} }
+
+.round-select{display:flex; align-items:center; gap:8px;}
+.round-select select{flex:1;}
+
+.standings{display:flex; flex-direction:column; gap:8px;}
+.standing-row{
+  display:grid; grid-template-columns:36px 30px 1fr auto auto; align-items:center; gap:10px;
+  background:var(--panel); border:1px solid var(--panel-line); border-radius:14px; padding:12px 13px;
+}
+.standing-row.top3{border-color:rgba(242,183,5,.4); background:linear-gradient(120deg, rgba(242,183,5,.09), transparent 65%), var(--panel);}
+.pos-num{
+  font-family:'JetBrains Mono',monospace; font-weight:800; font-size:14px; color:var(--text-dim);
+  width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+  background:var(--panel-hi);
+}
+.standing-row.top3 .pos-num{color:#181200; background:linear-gradient(135deg, var(--gold), #ffe17a); box-shadow:0 3px 8px rgba(242,183,5,.35);}
+.evo{font-size:10.5px; text-align:center; font-family:'JetBrains Mono',monospace; font-weight:700;}
+.p-name{font-weight:800; font-size:15.5px; letter-spacing:.005em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-bottom:3px;}
+.p-sub{font-size:10.5px; font-family:'JetBrains Mono',monospace; font-weight:800; display:flex; gap:8px; flex-wrap:wrap; line-height:1.5;}
+.p-sub .ps-j{color:var(--text-dim);}
+.p-sub .ps-v{color:#5fe0a0;}
+.p-sub .ps-e{color:var(--gold);}
+.p-sub .ps-d{color:#ff8b8f;}
+.p-sub .ps-gf{color:var(--cyan);}
+.p-sub .ps-gs{color:#ff9f6b;}
+.p-sg{font-family:'JetBrains Mono',monospace; font-weight:800; font-size:12px; text-align:right;}
+.p-sg.sg-pos{color:#5fe0a0;}
+.p-sg.sg-neg{color:#ff8b8f;}
+.p-sg.sg-zero{color:var(--text-dim);}
+.p-pts{font-family:'JetBrains Mono',monospace; font-weight:800; font-size:19px; color:var(--gold); text-align:right;}
+.p-pts small{display:block; font-size:9px; color:var(--text-mute); font-weight:700;}
+.standing-detail{display:none; grid-template-columns:repeat(6,1fr); gap:6px; margin-top:10px; padding-top:10px; border-top:1px solid var(--panel-line);}
+.standing-detail.show{display:grid;}
+.standing-detail div{text-align:center; font-family:'JetBrains Mono',monospace;}
+.standing-detail .n{font-size:13px; font-weight:800;}
+.standing-detail .l{font-size:8.5px; color:var(--text-mute); text-transform:uppercase; font-weight:700;}
+.standing-row-wrap{cursor:pointer;}
+
+/* ============ STATS TAB ============ */
+.rank-card{background:var(--panel); border:1px solid var(--panel-line); border-radius:16px; padding:14px 16px; margin-bottom:10px;}
+.rank-head{display:flex; align-items:center; gap:8px; margin-bottom:10px;}
+.rank-head .ic{font-size:17px;}
+.rank-head h4{font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--text-dim);}
+.rank-item{display:flex; align-items:center; gap:10px; padding:7px 0;}
+.rank-item .rk{font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--text-mute); width:16px;}
+.rank-item .nm{flex:1; font-size:14px; font-weight:600;}
+.rank-item .vv{font-family:'JetBrains Mono',monospace; font-weight:700; color:var(--cyan); font-size:14px;}
+.goleada-line{display:flex; align-items:center; justify-content:center; gap:12px; padding:6px 0;}
+.goleada-line .sc{font-family:'JetBrains Mono',monospace; font-size:22px; font-weight:700;}
+.tabs-inline{display:flex; gap:6px; margin-bottom:14px; overflow-x:auto; scrollbar-width:none;}
+.tabs-inline::-webkit-scrollbar{display:none;}
+.tabs-inline button{flex:0 0 auto; padding:8px 14px; border-radius:999px; background:var(--panel); border:1px solid var(--panel-line); color:var(--text-dim); font-size:12.5px; font-weight:600;}
+.tabs-inline button.active{background:var(--gold); color:#181200; border-color:transparent;}
+
+/* ============ REGISTROS ============ */
+.import-hero{
+  border-radius:20px; padding:26px 20px; text-align:center; border:1.5px dashed var(--panel-line);
+  background:radial-gradient(circle at 50% 0%, rgba(56,189,248,.08), transparent 70%), var(--panel);
+}
+.import-hero .ic{font-size:38px;}
+.import-hero h3{font-size:18px; margin:8px 0 4px; text-transform:uppercase;}
+.import-hero p{color:var(--text-mute); font-size:13px; margin:0 0 16px;}
+.match-card{background:var(--panel); border:1px solid var(--panel-line); border-radius:16px; padding:14px; margin-bottom:10px;}
+.match-top{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;}
+.match-round-tag{font-size:10.5px; color:var(--text-mute); text-transform:uppercase; letter-spacing:.08em; font-weight:700;}
+.scoreboard{display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:10px;}
+.sb-side{display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center;}
+.sb-side.left{align-items:flex-end;}
+.sb-side.right{align-items:flex-start;}
+.sb-team{display:flex; align-items:center; gap:8px;}
+.sb-side.left .sb-team{flex-direction:row-reverse;}
+.sb-team-name{font-size:12.5px; font-weight:600; max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.sb-participant{font-size:11px; color:var(--text-mute);}
+.sb-score{font-family:'JetBrains Mono',monospace; font-size:30px; font-weight:700; letter-spacing:.02em; display:flex; align-items:center; gap:8px;}
+.sb-score .x{font-size:15px; color:var(--text-mute); font-weight:500;}
+.match-mini-stats{display:flex; justify-content:center; gap:18px; margin-top:10px; font-size:11px; color:var(--text-mute); font-family:'JetBrains Mono',monospace;}
+.match-actions{display:flex; gap:8px; margin-top:12px;}
+.match-actions .btn{flex:1;}
+
+.confirm-stats-table{width:100%; border-collapse:collapse; font-size:12.5px;}
+.confirm-stats-table th{font-size:9.5px; text-transform:uppercase; color:var(--text-mute); text-align:center; padding:6px 4px; font-weight:600;}
+.confirm-stats-table td{padding:5px 4px; border-top:1px solid var(--panel-line);}
+.confirm-stats-table td.lbl{color:var(--text-dim); font-size:12px;}
+.confirm-stats-table input{width:100%; text-align:center; padding:6px 2px; border-radius:7px; background:var(--bg-grad); border:1px solid var(--panel-line); color:var(--text); font-family:'JetBrains Mono',monospace; font-size:12.5px;}
+
+.list-row{display:flex; align-items:center; gap:10px; padding:11px 4px; border-bottom:1px solid var(--panel-line);}
+.list-row:last-child{border-bottom:none;}
+.list-row .info{flex:1; min-width:0;}
+.list-row .info .t{font-weight:600; font-size:14px;}
+.list-row .info .s{font-size:11px; color:var(--text-mute);}
+.list-row .act{display:flex; gap:6px;}
+.tiny-btn{width:30px; height:30px; border-radius:8px; background:var(--panel-hi); border:1px solid var(--panel-line); color:var(--text-dim); font-size:13px;}
+
+.step-track{display:flex; gap:5px; margin-bottom:16px;}
+.step-track div{height:3px; flex:1; background:var(--panel-line); border-radius:2px;}
+.step-track div.on{background:var(--gold);}
+
+.ocr-progress{margin:16px 0;}
+.ocr-bar{height:6px; border-radius:4px; background:var(--panel-hi); overflow:hidden;}
+.ocr-bar-fill{height:100%; width:0%; background:linear-gradient(90deg, var(--cyan), var(--grass)); transition:width .2s ease;}
+.ocr-status{font-size:12px; color:var(--text-mute); margin-top:6px; text-align:center;}
+
+.upload-shield{
+  width:64px; height:64px; border-radius:12px; border:1px dashed var(--panel-line); background:var(--bg-grad);
+  display:flex; align-items:center; justify-content:center; font-size:22px; color:var(--text-mute); overflow:hidden; flex-shrink:0;
+}
+.file-hidden{display:none;}
+select option{background:var(--panel);}
+.warn-box{background:rgba(242,183,5,.08); border:1px solid rgba(242,183,5,.3); border-radius:10px; padding:10px 12px; font-size:12.5px; color:#f0d488; margin-bottom:14px;}
+.teamcheck-wrap{display:flex; flex-wrap:wrap; gap:8px;}
+.teamcheck{display:flex; align-items:center; gap:6px; padding:7px 11px; border-radius:999px; background:var(--panel-hi); border:1px solid var(--panel-line); font-size:12.5px; color:var(--text-dim); cursor:pointer; user-select:none;}
+.teamcheck input{accent-color:var(--gold); width:14px; height:14px;}
+.teamcheck.checked{border-color:var(--gold); color:var(--text);}
+.teamcheck img.mini-shield{width:16px; height:16px; border-radius:4px; object-fit:cover;}
+.chip-team{display:inline-flex; align-items:center; gap:4px; font-size:10px; background:var(--panel-hi); border:1px solid var(--panel-line); border-radius:999px; padding:2px 8px; margin-top:4px; margin-right:4px; color:var(--text-mute);}
+footer.foot{text-align:center; padding:26px 0 6px; color:var(--text-mute); font-size:11px;}
+/* ---- COPA (mata-mata) ---- */
+.copa-head-card{
+  border-radius:18px; padding:16px 18px; margin-bottom:6px;
+  background:linear-gradient(135deg, rgba(242,183,5,.14), rgba(56,189,248,.06)), var(--panel);
+  border:1px solid rgba(242,183,5,.35);
+}
+.copa-head-title{font-size:19px; font-weight:800;}
+.copa-head-sub{font-size:11.5px; color:var(--text-mute); font-weight:700; text-transform:uppercase; letter-spacing:.05em; margin-top:2px;}
+.copa-confrontos{display:flex; flex-direction:column; gap:10px;}
+.copa-card{background:var(--panel); border:1px solid var(--panel-line); border-radius:16px; padding:14px;}
+.copa-card.decidido{border-color:rgba(95,224,160,.35);}
+.copa-card-teams{display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px;}
+.copa-card-team{text-align:center; opacity:.72; transition:opacity .15s ease;}
+.copa-card-team.venceu{opacity:1;}
+.copa-shield{width:46px; height:46px; border-radius:12px; object-fit:cover; border:2px solid var(--panel-line); margin:0 auto 6px; display:block;}
+.copa-card-team.venceu .copa-shield{border-color:rgba(95,224,160,.6); box-shadow:0 4px 12px rgba(95,224,160,.25);}
+.copa-shield-ph{display:flex; align-items:center; justify-content:center; font-size:19px; background:var(--panel-hi);}
+.copa-card-team-nome{font-size:11.5px; font-weight:800; line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.copa-card-team-part{font-size:10px; color:var(--text-mute); font-weight:600; margin-top:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.copa-card-vs{text-align:center; padding:0 4px;}
+.copa-agg{font-family:'JetBrains Mono',monospace; font-weight:800; font-size:17px;}
+.copa-agg-lbl{font-size:8.5px; color:var(--text-mute); text-transform:uppercase; font-weight:700; letter-spacing:.04em;}
+.copa-card-legs{display:flex; gap:8px; margin-top:12px;}
+.copa-leg-btn{flex:1; font-size:11.5px; padding:9px 8px;}
+.copa-leg-score{
+  flex:1; font-family:'JetBrains Mono',monospace; font-weight:800; font-size:15px; color:var(--text);
+  background:var(--panel-hi); border:1px solid var(--panel-line); border-radius:10px; padding:8px 8px 6px;
+}
+.copa-leg-score small{display:block; font-size:8.5px; color:var(--text-mute); text-transform:uppercase; font-weight:700; margin-top:2px;}
+.copa-penaltis-box{
+  display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px; padding:9px 10px;
+  background:rgba(242,183,5,.08); border:1px solid rgba(242,183,5,.3); border-radius:10px; font-size:11.5px; color:#f0d488; font-weight:700;
+}
+.copa-penaltis-resultado{margin-top:8px; font-size:11.5px; font-weight:700; color:var(--text-dim); text-align:center;}
+.copa-vencedor-tag{margin-top:10px; text-align:center; font-size:11.5px; font-weight:800; color:#5fe0a0;}
+.copa-slot{display:flex; align-items:flex-start; gap:10px; margin-bottom:10px;}
+.copa-slot-num{
+  width:26px; height:26px; border-radius:8px; background:var(--panel-hi); flex-shrink:0;
+  display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-weight:800; font-size:12px; margin-top:6px;
+}
+.copa-slot-select{width:100%; padding:9px 10px; border-radius:10px; background:var(--bg-grad); border:1px solid var(--panel-line); color:var(--text); font-size:13px;}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="topbar">
+    <div class="brand">
+      <div class="mark">⚽</div>
+      <div>
+        <div class="name">O <b>DIAS</b> — EFOOTBALL</div>
+        <div class="tag">Acompanhe · Registre · Compita</div>
+      </div>
+    </div>
+    <div class="nav-top" id="navTop"></div>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="btnRefresh" title="Atualizar">↻</button>
+    </div>
+  </div>
+
+  <!-- ===== LOBBY ===== -->
+  <section class="view" id="view-lobby">
+    <div class="stat-strip" id="dashStrip"></div>
+
+    <div class="section-title"><h2>Líder</h2></div>
+    <div id="leaderWrap"></div>
+
+    <div class="section-title">
+      <h2>Classificação Geral</h2>
+      <div class="round-select" style="min-width:150px">
+        <select id="roundFilter"></select>
+      </div>
+    </div>
+    <div class="standings" id="standingsWrap"></div>
+  </section>
+
+  <!-- ===== ESTATÍSTICAS ===== -->
+  <section class="view" id="view-stats">
+    <div class="section-title"><h2>Estatísticas &amp; Recordes</h2></div>
+    <div class="tabs-inline">
+      <button class="active" data-stab="rankings">Rankings</button>
+      <button data-stab="records">Recordes</button>
+      <button data-stab="times">Por Time</button>
+    </div>
+    <div id="statsRankings"></div>
+    <div id="statsRecords" style="display:none"></div>
+    <div id="statsTimes" style="display:none"></div>
+  </section>
+
+  <!-- ===== REGISTROS ===== -->
+  <section class="view" id="view-registros">
+    <div class="section-title"><h2>Registros</h2></div>
+    <div class="import-hero">
+      <div class="ic">📸</div>
+      <h3>Importar Print</h3>
+      <p>Envie a tela de resultado do eFootball e deixe o OCR ler os dados.</p>
+      <input type="file" accept="image/*" id="fileInput" class="file-hidden">
+      <button class="btn btn-primary btn-block" id="btnImport">📸 Importar Print</button>
+      <button class="btn btn-ghost btn-block" style="margin-top:8px" id="btnManual">✏️ Registrar Manualmente</button>
+    </div>
+
+    <div class="section-title"><h2>Histórico</h2><span class="eyebrow" id="histCount"></span></div>
+    <div id="historyWrap"></div>
+  </section>
+
+  <!-- ===== COPA ===== -->
+  <section class="view" id="view-copa">
+    <div class="section-title"><h2>Copa</h2></div>
+    <input type="file" accept="image/*" id="fileInputCopa" class="file-hidden">
+    <div id="copaWrap"></div>
+  </section>
+
+  <!-- ===== CONFIGURAÇÕES ===== -->
+  <section class="view" id="view-config">
+    <div class="section-title"><h2>Participantes</h2></div>
+    <div class="card">
+      <div class="field">
+        <label>Nome do participante</label>
+        <input type="text" id="newParticipantName" placeholder="Ex: Welinton">
+      </div>
+      <div class="field">
+        <label>Times que costuma usar (opcional)</label>
+        <div class="teamcheck-wrap" id="newParticipantTeamsChecks"></div>
+      </div>
+      <button class="btn btn-grass btn-block" id="btnAddParticipant">+ Adicionar Participante</button>
+      <div class="hr"></div>
+      <div id="participantsList"></div>
+    </div>
+
+    <div class="section-title"><h2>Times</h2></div>
+    <div class="card">
+      <div style="display:flex; gap:10px; align-items:flex-start">
+        <label class="upload-shield" id="newTeamShieldLabel">🛡️
+          <input type="file" accept="image/*" class="file-hidden" id="newTeamShieldInput">
+        </label>
+        <div style="flex:1">
+          <input type="text" id="newTeamName" placeholder="Nome do time (ex: CR Vasco da Gama)" style="width:100%; margin-bottom:8px; padding:11px 12px; border-radius:10px; background:var(--bg-grad); border:1px solid var(--panel-line); color:var(--text); font-size:14px;">
+          <input type="text" id="newTeamAlt" placeholder="Nome alternativo (opcional)" style="width:100%; padding:11px 12px; border-radius:10px; background:var(--bg-grad); border:1px solid var(--panel-line); color:var(--text); font-size:14px;">
+        </div>
+      </div>
+      <button class="btn btn-grass btn-block" style="margin-top:10px" id="btnAddTeam">+ Cadastrar Time</button>
+      <div class="hr"></div>
+      <div id="teamsList"></div>
+    </div>
+
+    <div class="section-title"><h2>Rodadas</h2></div>
+    <div class="card">
+      <div id="roundsList"></div>
+      <button class="btn btn-grass btn-block" style="margin-top:10px" id="btnNewRound">+ Nova Rodada</button>
+    </div>
+
+    <div class="section-title"><h2>Pontuação</h2></div>
+    <div class="card">
+      <div class="grid2">
+        <div class="field"><label>Vitória</label><input type="number" id="cfgWin" min="0"></div>
+        <div class="field"><label>Empate</label><input type="number" id="cfgDraw" min="0"></div>
+      </div>
+      <div class="warn-box">Critério de desempate: Pontos → Vitórias → Saldo de gols → Menos derrotas → Gols marcados → Gols sofridos.</div>
+      <button class="btn btn-primary btn-block" id="btnSaveCfg">Salvar</button>
+    </div>
+
+    <div class="section-title"><h2>Dados</h2></div>
+    <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+      <button class="btn btn-primary btn-block" id="btnPublish">🌐 Publicar dados (baixar dados.json)</button>
+      <button class="btn btn-block" id="btnExport">⬇️ Exportar backup (JSON)</button>
+      <label class="btn btn-block" style="text-align:center;">⬆️ Importar backup
+        <input type="file" accept="application/json" class="file-hidden" id="importBackupInput">
+      </label>
+      <button class="btn btn-danger btn-block" id="btnReset">🗑️ Apagar todos os dados</button>
+    </div>
+    <footer class="foot">O DIAS — EFOOTBALL · dados salvos localmente neste dispositivo</footer>
+  </section>
+
+  <nav class="nav nav-bottom" id="navBottom"></nav>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="modal-backdrop" id="modalRoot"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.4/dist/tesseract.min.js"></script>
+<script>
+'use strict';
+
+/* =========================================================================
+   O DIAS — EFOOTBALL
+   Módulos: DB · Times · Participantes · Rodadas · Partidas · OCR ·
+            Classificação · Estatísticas · Recordes · UI
+========================================================================= */
+
+/* ---------------- CONFIG GERAL ---------------- */
+const STATS_CONFIG = [
+  {key:'posse',          label:'Posse de bola',       pct:true,  higherBetter:true},
+  {key:'chutes',          label:'Chutes',              pct:false, higherBetter:true},
+  {key:'chutesGol',       label:'Chutes a gol',        pct:false, higherBetter:true},
+  {key:'faltas',          label:'Faltas',              pct:false, higherBetter:false},
+  {key:'impedimentos',    label:'Impedimentos',        pct:false, higherBetter:false},
+  {key:'escanteios',      label:'Escanteios',          pct:false, higherBetter:true},
+  {key:'cobrancasFalta',  label:'Cobranças de falta',  pct:false, higherBetter:true},
+  {key:'passes',          label:'Passes',              pct:false, higherBetter:true},
+  {key:'passesCertos',    label:'Passes certos',       pct:false, higherBetter:true},
+  {key:'cruzamentos',     label:'Cruzamentos',         pct:false, higherBetter:true},
+  {key:'interceptacoes',  label:'Interceptações',      pct:false, higherBetter:true},
+  {key:'desarmes',        label:'Desarmes',            pct:false, higherBetter:true},
+  {key:'defesas',         label:'Defesas',             pct:false, higherBetter:true}
+];
+const NAV_ITEMS = [
+  {id:'lobby',     ic:'🏆', label:'Lobby'},
+  {id:'stats',     ic:'📊', label:'Estatísticas'},
+  {id:'registros', ic:'📋', label:'Registros'},
+  {id:'copa',      ic:'⚔️', label:'Copa'},
+  {id:'config',    ic:'⚙️', label:'Config'}
+];
+
+/* ---------------- DB (IndexedDB) ---------------- */
+const DB_NAME = 'odias_efootball_db';
+const DB_VERSION = 2;
+let dbInstance = null;
+
+function openDB(){
+  return new Promise((resolve, reject)=>{
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e)=>{
+      const db = e.target.result;
+      if(!db.objectStoreNames.contains('participantes')) db.createObjectStore('participantes',{keyPath:'id', autoIncrement:true});
+      if(!db.objectStoreNames.contains('times')) db.createObjectStore('times',{keyPath:'id', autoIncrement:true});
+      if(!db.objectStoreNames.contains('rodadas')) db.createObjectStore('rodadas',{keyPath:'id', autoIncrement:true});
+      if(!db.objectStoreNames.contains('partidas')) db.createObjectStore('partidas',{keyPath:'id', autoIncrement:true});
+      if(!db.objectStoreNames.contains('copas')) db.createObjectStore('copas',{keyPath:'id', autoIncrement:true});
+      if(!db.objectStoreNames.contains('settings')) db.createObjectStore('settings',{keyPath:'key'});
+    };
+    req.onsuccess = (e)=>{ dbInstance = e.target.result; resolve(dbInstance); };
+    req.onerror = (e)=> reject(e.target.error);
+  });
+}
+function tx(store, mode='readonly'){
+  return dbInstance.transaction(store, mode).objectStore(store);
+}
+function dbGetAll(store){
+  return new Promise((res,rej)=>{
+    const r = tx(store).getAll();
+    r.onsuccess = ()=>res(r.result);
+    r.onerror = ()=>rej(r.error);
+  });
+}
+function dbGet(store, id){
+  return new Promise((res,rej)=>{
+    const r = tx(store).get(id);
+    r.onsuccess = ()=>res(r.result);
+    r.onerror = ()=>rej(r.error);
+  });
+}
+function dbPut(store, obj){
+  return new Promise((res,rej)=>{
+    const r = tx(store,'readwrite').put(obj);
+    r.onsuccess = ()=>res(r.result);
+    r.onerror = ()=>rej(r.error);
+  });
+}
+function dbDelete(store, id){
+  return new Promise((res,rej)=>{
+    const r = tx(store,'readwrite').delete(id);
+    r.onsuccess = ()=>res();
+    r.onerror = ()=>rej(r.error);
+  });
+}
+function dbClear(store){
+  return new Promise((res,rej)=>{
+    const r = tx(store,'readwrite').clear();
+    r.onsuccess = ()=>res();
+    r.onerror = ()=>rej(r.error);
+  });
+}
+
+/* ---------------- ESTADO EM MEMÓRIA ---------------- */
+let STATE = { participantes:[], times:[], rodadas:[], partidas:[], copas:[], settings:{pontosVitoria:3, pontosEmpate:1} };
+// partidas de copa não entram na classificação/estatísticas da liga — elas têm sua própria lógica de chaveamento
+function partidasLiga(){ return STATE.partidas.filter(m=> m.competicao!=='copa'); }
+
+async function reloadState(){
+  const [participantes, times, rodadas, partidas, copas, settingsArr] = await Promise.all([
+    dbGetAll('participantes'), dbGetAll('times'), dbGetAll('rodadas'), dbGetAll('partidas'), dbGetAll('copas'), dbGetAll('settings')
+  ]);
+  STATE.participantes = participantes.sort((a,b)=>a.nome.localeCompare(b.nome));
+  STATE.times = times.sort((a,b)=>a.nome.localeCompare(b.nome));
+  STATE.rodadas = rodadas.sort((a,b)=>a.numero-b.numero);
+  STATE.partidas = partidas.sort((a,b)=>new Date(a.dataRegistro)-new Date(b.dataRegistro));
+  STATE.copas = copas.sort((a,b)=>new Date(a.criadoEm)-new Date(b.criadoEm));
+  const cfg = settingsArr.find(s=>s.key==='pontuacao');
+  if(cfg) STATE.settings = {...STATE.settings, ...cfg.value};
+}
+
+/* ---------------- HELPERS GERAIS ---------------- */
+function uid(){ return 'x'+Math.random().toString(36).slice(2,10); }
+function fmtDate(iso){ const d=new Date(iso); return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }
+function participanteNome(id){ const p = STATE.participantes.find(x=>x.id===id); return p? p.nome : 'Não identificado'; }
+function timePrincipalDoParticipante(participanteId){
+  const p = STATE.participantes.find(x=>x.id===participanteId);
+  if(!p) return null;
+  // conta qual time esse participante mais usou nas partidas já registradas
+  const contagem = {};
+  STATE.partidas.forEach(m=>{
+    (m.participantes||[]).forEach((pid, idx)=>{
+      if(pid===participanteId){
+        const tid = m.times[idx];
+        if(tid!=null) contagem[tid] = (contagem[tid]||0)+1;
+      }
+    });
+  });
+  const maisUsado = Object.entries(contagem).sort((a,b)=>b[1]-a[1])[0];
+  if(maisUsado) return Number(maisUsado[0]);
+  if(p.timesIds && p.timesIds.length) return p.timesIds[0];
+  return null;
+}
+function timeById(id){ return STATE.times.find(x=>x.id===id); }
+function timeNome(id){ const t=timeById(id); return t? t.nome : 'Time'; }
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+function shieldHTML(timeId, size='shield'){
+  const t = timeById(timeId);
+  if(t && t.escudo) return `<img class="${size}" src="${t.escudo}" alt="${t.nome||''}">`;
+  return `<div class="${size} shield-fallback">🛡️</div>`;
+}
+function esc(s){ return (s==null?'':String(s)).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* =========================================================================
+   MÓDULO: CADASTROS — PARTICIPANTES
+========================================================================= */
+async function adicionarParticipante(nome, timesIds){
+  nome = nome.trim();
+  if(!nome) return null;
+  const dup = STATE.participantes.find(p=>p.nome.toLowerCase()===nome.toLowerCase());
+  if(dup){
+    // se já existe, apenas mescla os times informados (sem duplicar)
+    if(timesIds && timesIds.length){
+      const set = new Set([...(dup.timesIds||[]), ...timesIds]);
+      await dbPut('participantes', {...dup, timesIds:[...set]});
+      await reloadState();
+    }
+    return dup.id;
+  }
+  const id = await dbPut('participantes', {nome, timesIds:timesIds||[], dataCadastro:new Date().toISOString()});
+  await reloadState();
+  return id;
+}
+async function editarParticipante(id, dados){
+  const atual = await dbGet('participantes', id);
+  if(!atual) return;
+  await dbPut('participantes', {...atual, ...dados, id});
+  await reloadState();
+}
+// participantesPorTime: participantes que costumam jogar com determinado time
+function participantesPorTime(timeId){
+  if(timeId==null) return [];
+  return STATE.participantes.filter(p => (p.timesIds||[]).includes(Number(timeId)));
+}
+async function removerParticipante(id){
+  const emUso = STATE.partidas.some(m=>m.participantes.includes(id));
+  if(emUso){ showToast('Participante possui partidas registradas.'); return; }
+  await dbDelete('participantes', id);
+  await reloadState();
+  renderParticipantsConfig();
+}
+
+/* =========================================================================
+   MÓDULO: CADASTROS — TIMES
+========================================================================= */
+function normalizeTeamStr(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,'').trim(); }
+async function adicionarTime(nome, nomeAlternativo, escudo){
+  nome = (nome||'').trim();
+  if(!nome) return null;
+  const id = await dbPut('times', {nome, nomeAlternativo:(nomeAlternativo||'').trim(), escudo:escudo||null, dataCadastro:new Date().toISOString()});
+  await reloadState();
+  return id;
+}
+async function removerTime(id){
+  const emUso = STATE.partidas.some(m=>m.times.includes(id));
+  if(emUso){ showToast('Time possui partidas registradas.'); return; }
+  await dbDelete('times', id);
+  await reloadState();
+  renderTeamsConfig();
+}
+// identificarTime: busca no cadastro pelo nome detectado no OCR (fuzzy simples)
+function scoreNomeContraTime(nomeDetectado, time){
+  if(!nomeDetectado || !time) return 0;
+  const alvo = normalizeTeamStr(nomeDetectado);
+  if(!alvo) return 0;
+  const candidatos = [time.nome, time.nomeAlternativo].filter(Boolean).map(normalizeTeamStr);
+  let best = 0;
+  for(const c of candidatos){
+    if(!c) continue;
+    let score = 0;
+    if(c===alvo) score = 100;
+    else if(c.includes(alvo) || alvo.includes(c)) score = 70;
+    else {
+      const wa = alvo.split(' '), wc = c.split(' ');
+      const inter = wa.filter(w=>wc.includes(w) && w.length>2).length;
+      score = inter*20;
+    }
+    if(score>best) best = score;
+  }
+  return best;
+}
+function identificarTime(nomeDetectado){
+  if(!nomeDetectado) return null;
+  let best=null, bestScore=0;
+  for(const t of STATE.times){
+    const score = scoreNomeContraTime(nomeDetectado, t);
+    if(score>bestScore){ bestScore=score; best=t; }
+  }
+  return bestScore>=20 ? best : null;
+}
+function buscarEscudo(timeId){ const t=timeById(timeId); return t? t.escudo : null; }
+
+/* =========================================================================
+   MÓDULO: RODADAS
+========================================================================= */
+async function criarRodada(nomeCustom){
+  const numero = STATE.rodadas.length ? Math.max(...STATE.rodadas.map(r=>r.numero))+1 : 1;
+  const nome = nomeCustom || ('RODADA '+String(numero).padStart(2,'0'));
+  const id = await dbPut('rodadas', {numero, nome, dataCriacao:new Date().toISOString()});
+  await reloadState();
+  return id;
+}
+function rodadaAtualOuNova(){
+  if(!STATE.rodadas.length) return null;
+  return STATE.rodadas[STATE.rodadas.length-1];
+}
+
+/* =========================================================================
+   MÓDULO: PARTIDAS
+========================================================================= */
+async function adicionarPartida(partida){
+  partida.dataRegistro = partida.dataRegistro || new Date().toISOString();
+  const id = await dbPut('partidas', partida);
+  await reloadState();
+  return id;
+}
+async function editarPartida(id, dadosNovos){
+  const atual = await dbGet('partidas', id);
+  if(!atual) return;
+  await dbPut('partidas', {...atual, ...dadosNovos, id});
+  await reloadState();
+}
+async function excluirPartida(id){
+  await dbDelete('partidas', id);
+  await reloadState();
+}
+
+/* =========================================================================
+   MÓDULO: CLASSIFICAÇÃO
+========================================================================= */
+// calcula classificação usando partidas até (e incluindo) determinada rodada. rodadaId=null -> todas.
+function calcularClassificacao(rodadaIdLimite){
+  let rodadasValidas = null;
+  if(rodadaIdLimite){
+    const r = STATE.rodadas.find(x=>x.id===rodadaIdLimite);
+    if(r) rodadasValidas = new Set(STATE.rodadas.filter(x=>x.numero<=r.numero).map(x=>x.id));
+  }
+  const partidas = (rodadasValidas ? STATE.partidas.filter(m=>rodadasValidas.has(m.rodadaId)) : STATE.partidas).filter(m=>m.competicao!=='copa');
+  const table = {};
+  function ensure(pid){
+    if(!table[pid]) table[pid] = {participanteId:pid, j:0,v:0,e:0,d:0,gp:0,gc:0};
+    return table[pid];
+  }
+  for(const m of partidas){
+    const [p1,p2] = m.participantes;
+    const [g1,g2] = m.placar;
+    if(p1==null || p2==null) continue;
+    const r1 = ensure(p1), r2 = ensure(p2);
+    r1.j++; r2.j++;
+    r1.gp+=g1; r1.gc+=g2;
+    r2.gp+=g2; r2.gc+=g1;
+    if(g1>g2){ r1.v++; r2.d++; } else if(g2>g1){ r2.v++; r1.d++; } else { r1.e++; r2.e++; }
+  }
+  const rows = Object.values(table).map(r=>{
+    const pts = r.v*STATE.settings.pontosVitoria + r.e*STATE.settings.pontosEmpate;
+    return {...r, sg:r.gp-r.gc, pts, aproveitamento: r.j? Math.round((pts/(r.j*STATE.settings.pontosVitoria))*100):0};
+  });
+  // Critério: Pontos > Vitórias > Saldo de gols > Menos derrotas > Gols marcados > Gols sofridos
+  rows.sort((a,b)=> b.pts-a.pts || b.v-a.v || b.sg-a.sg || a.d-b.d || b.gp-a.gp || a.gc-b.gc);
+  rows.forEach((r,i)=>r.pos=i+1);
+  return rows;
+}
+
+/* =========================================================================
+   MÓDULO: ESTATÍSTICAS
+========================================================================= */
+function statsAgregadasPorParticipante(){
+  const table = {};
+  function ensure(pid){
+    if(!table[pid]) table[pid] = {participanteId:pid, jogos:0, gp:0, gc:0, stats:{}};
+    return table[pid];
+  }
+  for(const m of partidasLiga()){
+    const [p1,p2] = m.participantes;
+    [ [p1,0],[p2,1] ].forEach(([pid, idx])=>{
+      if(pid==null) return;
+      const r = ensure(pid);
+      r.jogos++;
+      r.gp += m.placar[idx]; r.gc += m.placar[1-idx];
+      STATS_CONFIG.forEach(cfg=>{
+        const arr = m.stats && m.stats[cfg.key];
+        if(!arr || arr[idx]==null || arr[idx]==='') return;
+        if(!r.stats[cfg.key]) r.stats[cfg.key] = {total:0, n:0};
+        r.stats[cfg.key].total += Number(arr[idx]);
+        r.stats[cfg.key].n++;
+      });
+    });
+  }
+  return table;
+}
+function statsAgregadasPorTime(){
+  const table = {};
+  function ensure(tid){
+    if(!table[tid]) table[tid] = {timeId:tid, jogos:0, v:0,e:0,d:0, gp:0, gc:0, stats:{}};
+    return table[tid];
+  }
+  for(const m of partidasLiga()){
+    const [t1,t2] = m.times;
+    const [g1,g2] = m.placar;
+    [[t1,0,g1,g2],[t2,1,g2,g1]].forEach(([tid, idx, gf, ga])=>{
+      if(tid==null) return;
+      const r = ensure(tid);
+      r.jogos++; r.gp+=gf; r.gc+=ga;
+      if(gf>ga) r.v++; else if(gf<ga) r.d++; else r.e++;
+      STATS_CONFIG.forEach(cfg=>{
+        const arr = m.stats && m.stats[cfg.key];
+        if(!arr || arr[idx]==null || arr[idx]==='') return;
+        if(!r.stats[cfg.key]) r.stats[cfg.key] = {total:0, n:0};
+        r.stats[cfg.key].total += Number(arr[idx]);
+        r.stats[cfg.key].n++;
+      });
+    });
+  }
+  return table;
+}
+
+/* =========================================================================
+   MÓDULO: RECORDES
+========================================================================= */
+function calcularRecordes(){
+  const rec = {};
+  const partidas = partidasLiga();
+  if(!partidas.length) return rec;
+  // maior goleada
+  let maiorGoleada=null, maiorDif=-1;
+  partidas.forEach(m=>{ const dif=Math.abs(m.placar[0]-m.placar[1]); if(dif>maiorDif){maiorDif=dif; maiorGoleada=m;} });
+  rec.maiorGoleada = maiorGoleada;
+  // mais gols em uma partida (soma dos dois)
+  let maisGols=null, maisGolsN=-1;
+  partidas.forEach(m=>{ const s=m.placar[0]+m.placar[1]; if(s>maisGolsN){maisGolsN=s; maisGols=m;} });
+  rec.maisGolsPartida = maisGols;
+  // melhor defesa (participante com menor média de gols sofridos, min 3 jogos)
+  const porPart = statsAgregadasPorParticipante();
+  let melhorDefesa=null, melhorMedia=Infinity;
+  Object.values(porPart).forEach(r=>{ if(r.jogos>=3){ const media=r.gc/r.jogos; if(media<melhorMedia){melhorMedia=media; melhorDefesa={...r, media};} } });
+  rec.melhorDefesa = melhorDefesa;
+  // maior número de passes numa partida
+  ['passes','chutes','chutesGol','desarmes'].forEach(key=>{
+    let best=null, bestVal=-1, bestSide=0;
+    partidas.forEach(m=>{
+      const arr = m.stats && m.stats[key]; if(!arr) return;
+      [0,1].forEach(idx=>{ const v=Number(arr[idx]); if(!isNaN(v) && v>bestVal){bestVal=v; best=m; bestSide=idx;} });
+    });
+    if(best) rec[key+'Recorde'] = {match:best, valor:bestVal, side:bestSide};
+  });
+  // maior posse média numa partida
+  let maiorPosse=null, maiorPosseVal=-1, maiorPosseSide=0;
+  partidas.forEach(m=>{
+    const arr = m.stats && m.stats.posse; if(!arr) return;
+    [0,1].forEach(idx=>{ const v=Number(arr[idx]); if(!isNaN(v)&&v>maiorPosseVal){maiorPosseVal=v; maiorPosse=m; maiorPosseSide=idx;} });
+  });
+  if(maiorPosse) rec.maiorPosse = {match:maiorPosse, valor:maiorPosseVal, side:maiorPosseSide};
+  // maior sequência de vitórias (por participante, ordem cronológica)
+  const seqMap = {};
+  partidas.forEach(m=>{
+    const [p1,p2]=m.participantes, [g1,g2]=m.placar;
+    [[p1,g1,g2],[p2,g2,g1]].forEach(([pid,gf,ga])=>{
+      if(pid==null) return;
+      if(!seqMap[pid]) seqMap[pid]={cur:0,max:0};
+      if(gf>ga){ seqMap[pid].cur++; seqMap[pid].max=Math.max(seqMap[pid].max, seqMap[pid].cur); }
+      else seqMap[pid].cur=0;
+    });
+  });
+  let melhorSeqPid=null, melhorSeqVal=0;
+  Object.entries(seqMap).forEach(([pid,v])=>{ if(v.max>melhorSeqVal){melhorSeqVal=v.max; melhorSeqPid=pid;} });
+  if(melhorSeqPid) rec.maiorSequencia = {participanteId:Number(melhorSeqPid), valor:melhorSeqVal};
+  return rec;
+}
+
+/* =========================================================================
+   MÓDULO: OCR
+========================================================================= */
+const STAT_LABEL_MAP = STATS_CONFIG.map(c=>({...c, aliases: buildAliases(c.key)}));
+function buildAliases(key){
+  const map = {
+    posse:['posse de bola','posse','ball possession','possession'],
+    chutes:['chutes','shots'],
+    chutesGol:['chutes a gol','chutes no gol','shots on target','chutes ao gol'],
+    faltas:['faltas','fouls'],
+    impedimentos:['impedimentos','offsides','impedimento'],
+    escanteios:['escanteios','corners','escanteio'],
+    cobrancasFalta:['cobrancas de falta','cobranças de falta','free kicks','cobranca de falta'],
+    passes:['passes','passing'],
+    passesCertos:['passes certos','pass accuracy','passes corretos'],
+    cruzamentos:['cruzamentos','crosses','cruzamento'],
+    interceptacoes:['interceptacoes','interceptações','interceptions','interceptacao'],
+    desarmes:['desarmes','tackles','desarme'],
+    defesas:['defesas','saves','defesa']
+  };
+  return map[key]||[key];
+}
+function normalizeLine(s){
+  return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9%. ]/g,' ').replace(/\s+/g,' ').trim();
+}
+// extrairDadosDoPrint: recebe texto bruto do OCR e retorna estrutura best-effort
+function extrairDadosDoPrint(rawText){
+  const lines = rawText.split('\n').map(l=>l.trim()).filter(Boolean);
+  const result = { time1Nome:null, time2Nome:null, placar1:null, placar2:null, stats:{} };
+  const statAliasFlat = STAT_LABEL_MAP.flatMap(c=>c.aliases);
+  function pareceRotuloStat(norm){ return statAliasFlat.some(a=>norm.includes(a)); }
+  function limparNomeTime(s){
+    return (s||'')
+      .replace(/[^A-Za-zÀ-ÿ0-9.'\- ]/g,' ')   // tira ícones/símbolos que o OCR "leu" por engano
+      .replace(/\s+/g,' ').trim();
+  }
+
+  // 1) Cabeçalho: em telas do eFootball, "Time1  N [escudo] N  Time2" costuma sair tudo
+  // na mesma linha (ou dividido de forma imprevisível), e o "separador" entre os
+  // placares normalmente é só o escudo/logo do meio — não necessariamente um "x" ou "-".
+  // Junta as primeiras linhas (até achar "Fim de jogo" ou a linha de estatísticas com %)
+  // e procura o padrão: texto + número + (qualquer coisa curta) + número + texto.
+  let headerLines = [];
+  for(const l of lines){
+    const norm = normalizeLine(l);
+    if(/^(fim de jogo|penaltis|prorrogacao)$/.test(norm)) break;
+    if(norm.includes('%')) break; // já entrou nas estatísticas
+    if(pareceRotuloStat(norm)) break; // reforço: qualquer rótulo de stat reconhecido também encerra o cabeçalho
+    headerLines.push(l);
+    if(headerLines.length>=4) break;
+  }
+  const headerText = headerLines.join(' ').replace(/\s+/g,' ').trim();
+  const headerRegex = /^(.*?[A-Za-zÀ-ÿ].*?)\s*(\d{1,2})\D{0,8}?(\d{1,2})\s*([A-Za-zÀ-ÿ].*)$/;
+  const hm = headerText.match(headerRegex);
+  if(hm){
+    result.time1Nome = limparNomeTime(hm[1]) || null;
+    result.placar1 = parseInt(hm[2],10);
+    result.placar2 = parseInt(hm[3],10);
+    result.time2Nome = limparNomeTime(hm[4]) || null;
+  }
+
+  // 2) Fallback: método antigo (placar com "x"/"-" explícito e nomes em linhas separadas),
+  // caso o padrão acima não tenha sido reconhecido.
+  if(result.placar1==null || result.placar2==null){
+    const topLines = lines.slice(0, Math.min(lines.length, 14)).join(' \n ');
+    const scoreRegex = /(\d{1,2})\s*[x×X\-–]\s*(\d{1,2})/;
+    const scoreMatch = topLines.match(scoreRegex);
+    if(scoreMatch){ result.placar1 = parseInt(scoreMatch[1],10); result.placar2 = parseInt(scoreMatch[2],10); }
+  }
+  if(!result.time1Nome || !result.time2Nome){
+    const nameCandidates = [];
+    for(const l of lines.slice(0, 12)){
+      const norm = normalizeLine(l);
+      if(!norm) continue;
+      if(/^\d+$/.test(norm)) continue;
+      if(pareceRotuloStat(norm)) continue;
+      if(norm.length<3) continue;
+      if(/^(fim de jogo|penaltis|prorrogacao|status|resultado)$/.test(norm)) continue;
+      nameCandidates.push(l.replace(/[0-9]/g,'').trim());
+    }
+    if(!result.time1Nome && nameCandidates[0]) result.time1Nome = nameCandidates[0];
+    if(!result.time2Nome && nameCandidates[1]) result.time2Nome = nameCandidates[1];
+  }
+
+  // 3) Estatísticas: primeiro localiza TODOS os rótulos reconhecidos no texto (sem se prender
+  // à ordem fixa do jogo), escolhendo sempre o rótulo MAIS ESPECÍFICO por linha. Isso corrige um
+  // bug real: um rótulo curto como "Chutes" também "bate" no início de "Chutes a gol" (por causa do
+  // startsWith), então "Chutes a gol" acabava sendo lido por engano como se fosse a linha de
+  // "Chutes" — e isso empurrava a leitura, fazendo várias stats seguintes ficarem em branco.
+  // Depois de achar todos os rótulos, os números de cada um só são lidos até a linha do PRÓXIMO
+  // rótulo FISICAMENTE encontrado no texto (não o próximo da lista fixa) — então mesmo que o OCR
+  // devolva as linhas fora da ordem esperada do jogo, cada stat fica limitada à sua própria região.
+  const normLines = lines.map(normalizeLine);
+  function bateAlias(nl, aliases){
+    return aliases.some(a=> nl===a || nl.startsWith(a+' ') || nl.includes(' '+a+' ') || nl.endsWith(' '+a));
+  }
+  function melhorRotuloNaLinha(nl){
+    let melhor = null, melhorLen = -1;
+    for(const cfg of STAT_LABEL_MAP){
+      for(const a of cfg.aliases){
+        if(bateAlias(nl, [a]) && a.length>melhorLen){ melhor = cfg; melhorLen = a.length; }
+      }
+    }
+    return melhor;
+  }
+  // só considera "rótulo quebrado em 2 linhas" quando a linha atual É de fato o COMEÇO
+  // cortado de algum rótulo (ex.: "Cobranças de" é prefixo de "cobranças de falta") — sem
+  // essa checagem, QUALQUER linha antes de um rótulo real "bateria" por engano (a linha
+  // anterior + o rótulo completo sempre termina com o próprio rótulo).
+  function ehComecoDeRotulo(nl){
+    if(!nl) return false;
+    return STAT_LABEL_MAP.some(cfg=> cfg.aliases.some(a=> a.length>nl.length && a.startsWith(nl+' ')));
+  }
+  const rotulosEncontrados = []; // {cfg, lineIndex, span}
+  const jaAchado = new Set();
+  for(let i=0;i<normLines.length;i++){
+    if(!normLines[i]) continue;
+    let cfg = melhorRotuloNaLinha(normLines[i]);
+    let span = 1;
+    if(!cfg && ehComecoDeRotulo(normLines[i])){
+      const nl2 = normalizeLine((lines[i]||'')+' '+(lines[i+1]||''));
+      if(nl2){ cfg = melhorRotuloNaLinha(nl2); if(cfg) span = 2; }
+    }
+    if(cfg && !jaAchado.has(cfg.key)){
+      rotulosEncontrados.push({ cfg, lineIndex:i, span });
+      jaAchado.add(cfg.key);
+    }
+  }
+  rotulosEncontrados.sort((a,b)=>a.lineIndex-b.lineIndex);
+  // símbolos que o OCR costuma confundir com o dígito "0" nessa fonte estilizada do jogo
+  // (parênteses, ponto, graus, "o"/"O" isolado) — só é usado como ÚLTIMO recurso, quando já
+  // sabemos que falta exatamente um valor na dupla, pra recuperar zeros que o OCR "comeu".
+  const zeroRegex = /(^|\s)([oO°º.()])(\s|$)/;
+  for(let k=0;k<rotulosEncontrados.length;k++){
+    const { cfg, lineIndex } = rotulosEncontrados[k];
+    const limite = k+1<rotulosEncontrados.length ? rotulosEncontrados[k+1].lineIndex : normLines.length;
+    const achados = []; // {valor, linha, pos}
+    for(let j=lineIndex; j<limite && achados.length<2; j++){
+      const nl = normLines[j];
+      if(!nl) continue;
+      const regex = cfg.pct ? /(\d{1,3})\s*%/g : /\b(\d{1,4})\b/g;
+      let mm;
+      while((mm = regex.exec(lines[j])) && achados.length<2){
+        achados.push({ valor:parseInt(mm[1],10), linha:j, pos:mm.index });
+      }
+    }
+    if(achados.length===1){
+      for(let j=lineIndex; j<limite; j++){
+        const zm = zeroRegex.exec(lines[j]);
+        if(!zm) continue;
+        const pos = zm.index + zm[0].indexOf(zm[2]);
+        const vemAntes = (j<achados[0].linha) || (j===achados[0].linha && pos<achados[0].pos);
+        const candidato = { valor:0, linha:j, pos };
+        if(vemAntes) achados.unshift(candidato); else achados.push(candidato);
+        break;
+      }
+    } else if(achados.length===0){
+      // nenhum dígito real sobrou (os dois lados vieram como símbolo) — procura até 2
+      // candidatos a "zero perdido" na região, na ordem em que aparecem no texto
+      const zeroRegexGlobal = /(^|\s)([oO°º.()])(\s|$)/g;
+      for(let j=lineIndex; j<limite && achados.length<2; j++){
+        let zm;
+        zeroRegexGlobal.lastIndex = 0;
+        while((zm = zeroRegexGlobal.exec(lines[j])) && achados.length<2){
+          const pos = zm.index + zm[0].indexOf(zm[2]);
+          achados.push({ valor:0, linha:j, pos });
+        }
+      }
+    }
+    if(achados.length>=2) result.stats[cfg.key] = [achados[0].valor, achados[1].valor];
+  }
+  return result;
+}
+
+let ocrWorkerPromise = null;
+async function rodarOCR(fileOrDataURL, onProgress){
+  if(typeof Tesseract === 'undefined'){
+    throw new Error('Motor de OCR indisponível (sem conexão com a internet).');
+  }
+  const { data } = await Tesseract.recognize(fileOrDataURL, 'por', {
+    logger: (m)=>{ if(onProgress) onProgress(m); }
+  });
+  return data.text || '';
+}
+
+/* =========================================================================
+   IMAGEM: compressão para armazenamento
+========================================================================= */
+function fileToCompressedDataURL(file, maxWidth=900, quality=0.72){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = (e)=>{
+      const img = new Image();
+      img.onload = ()=>{
+        const scale = Math.min(1, maxWidth/img.width);
+        const w = Math.round(img.width*scale), h = Math.round(img.height*scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img,0,0,w,h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+function fileToDataURL(file){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = e=>resolve(e.target.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+// Gera uma versão da imagem OTIMIZADA PARA OCR (não é a que fica salva no histórico):
+// mais resolução que a versão comprimida + escala de cinza + contraste reforçado.
+// A fonte estilizada do eFootball costuma fazer o OCR confundir dígitos (principalmente
+// zero) com símbolos parecidos — aumentar o contraste entre o texto branco e o fundo
+// escuro ajuda bastante o reconhecimento de números nesse tipo de tela.
+function prepararImagemParaOCR(dataURL, maxWidth=1400){
+  return new Promise((resolve, reject)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      try{
+        const scale = Math.min(1, maxWidth/img.width);
+        const w = Math.round(img.width*scale), h = Math.round(img.height*scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        const contraste = 1.35;
+        for(let i=0;i<d.length;i+=4){
+          const cinza = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
+          let v = (cinza-128)*contraste + 128;
+          v = v<0?0:(v>255?255:v);
+          d[i]=d[i+1]=d[i+2]=v;
+        }
+        ctx.putImageData(imgData, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      }catch(err){ resolve(dataURL); } // se algo falhar, segue com a imagem original
+    };
+    img.onerror = ()=> resolve(dataURL);
+    img.src = dataURL;
+  });
+}
+
+/* =========================================================================
+   ESCUDOS: recorte automático a partir do print (best-effort)
+   Calibrado para a tela "Fim de jogo" do eFootball (paisagem, escudo à
+   esquerda perto de ~17-28% da largura e à direita perto de ~74-86%,
+   ambos entre ~44-69% da altura). Como é baseado em porcentagem, deve
+   funcionar em resoluções diferentes da MESMA tela; telas diferentes do
+   jogo (outro layout) podem não bater exatamente — por isso é sempre
+   mostrado como sugestão, nunca aplicado sem o usuário poder conferir.
+========================================================================= */
+const CREST_CROP = {
+  time1: { xPct:0.1625, yPct:0.4375, wPct:0.1156, hPct:0.257 },
+  time2: { xPct:0.7406, yPct:0.4375, wPct:0.1156, hPct:0.257 }
+};
+function cropSquareFromDataURL(dataURL, box, outSize=180){
+  return new Promise((resolve, reject)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      try{
+        const sx = img.width*box.xPct, sy = img.height*box.yPct;
+        const sw = img.width*box.wPct, sh = img.height*box.hPct;
+        const side = Math.min(sw, sh); // recorte quadrado, centralizado na região
+        const cx = sx + (sw-side)/2, cy = sy + (sh-side)/2;
+        const canvas = document.createElement('canvas');
+        canvas.width = outSize; canvas.height = outSize;
+        canvas.getContext('2d').drawImage(img, cx, cy, side, side, 0, 0, outSize, outSize);
+        resolve(canvas.toDataURL('image/png'));
+      }catch(err){ reject(err); }
+    };
+    img.onerror = reject;
+    img.src = dataURL;
+  });
+}
+async function extrairEscudosDoPrint(dataURL){
+  try{
+    const [escudo1, escudo2] = await Promise.all([
+      cropSquareFromDataURL(dataURL, CREST_CROP.time1),
+      cropSquareFromDataURL(dataURL, CREST_CROP.time2)
+    ]);
+    return { escudo1, escudo2 };
+  }catch(err){
+    return { escudo1:null, escudo2:null };
+  }
+}
+
+/* =========================================================================
+   UI — NAVEGAÇÃO
+========================================================================= */
+let currentView = 'lobby';
+function renderNav(){
+  const bottom = document.getElementById('navBottom');
+  const top = document.getElementById('navTop');
+  bottom.innerHTML = NAV_ITEMS.map(n=>navBtnHTML(n)).join('');
+  top.innerHTML = NAV_ITEMS.map(n=>navBtnHTML(n)).join('');
+  document.querySelectorAll('.nav-item').forEach(btn=>{
+    btn.addEventListener('click', ()=> switchView(btn.dataset.view));
+  });
+}
+function navBtnHTML(n){
+  return `<button class="nav-item ${currentView===n.id?'active':''}" data-view="${n.id}">
+    <span class="ic">${n.ic}</span><span>${n.label}</span>
+  </button>`;
+}
+function switchView(id){
+  currentView = id;
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active', b.dataset.view===id));
+  window.scrollTo({top:0, behavior:'instant'});
+  if(id==='lobby') renderLobby();
+  if(id==='stats') renderStatsTab();
+  if(id==='registros') renderRegistros();
+  if(id==='copa') renderCopa();
+  if(id==='config') renderConfig();
+}
+
+/* =========================================================================
+   UI — LOBBY
+========================================================================= */
+function renderLobby(){
+  renderDashboard();
+  renderRoundFilter();
+  renderLeader();
+  renderStandings(document.getElementById('roundFilter').value || null);
+}
+function renderDashboard(){
+  const partidasArr = partidasLiga();
+  const partidas = partidasArr.length;
+  let gols=0, chutes=0, chutesGol=0;
+  partidasArr.forEach(m=>{
+    gols += (m.placar[0]||0)+(m.placar[1]||0);
+    if(m.stats.chutes) chutes += (Number(m.stats.chutes[0])||0)+(Number(m.stats.chutes[1])||0);
+    if(m.stats.chutesGol) chutesGol += (Number(m.stats.chutesGol[0])||0)+(Number(m.stats.chutesGol[1])||0);
+  });
+  const media = partidas? (gols/partidas).toFixed(2).replace('.',',') : '0,00';
+  const chips = [
+    ['Partidas', partidas],
+    ['Gols', gols],
+    ['Média de Gols', media],
+    ['Chutes', chutes],
+    ['Chutes a Gol', chutesGol]
+  ];
+  document.getElementById('dashStrip').innerHTML = chips.map(([l,v])=>`
+    <div class="stat-chip"><div class="val">${v}</div><div class="lbl">${l}</div></div>
+  `).join('');
+}
+function renderRoundFilter(){
+  const sel = document.getElementById('roundFilter');
+  const prev = sel.value;
+  sel.innerHTML = `<option value="">Geral (todas)</option>` + STATE.rodadas.map(r=>`<option value="${r.id}">${esc(r.nome)}</option>`).join('');
+  if(prev && [...sel.options].some(o=>o.value===prev)) sel.value = prev;
+  sel.onchange = ()=>{ renderStandings(sel.value||null); renderLeader(sel.value||null); };
+}
+function renderLeader(rodadaId){
+  const rows = calcularClassificacao(rodadaId||null);
+  const wrap = document.getElementById('leaderWrap');
+  if(!rows.length){ wrap.innerHTML = `<div class="card empty"><span class="ic">🏆</span>Nenhuma partida registrada ainda.</div>`; return; }
+  const l = rows[0];
+  const timeId = timePrincipalDoParticipante(l.participanteId);
+  const t = timeId!=null ? timeById(timeId) : null;
+  const crestImg = t && t.escudo
+    ? `<img class="leader-crest" src="${t.escudo}" alt="${esc(t.nome||'')}">`
+    : `<div class="leader-crest leader-crest-placeholder">🛡️</div>`;
+  wrap.innerHTML = `
+    <div class="leader-card">
+      <div class="leader-top">
+        <div class="leader-crest-wrap"><div class="leader-crest-glow"></div>${crestImg}</div>
+        <div class="leader-info">
+          <div class="leader-eyebrow">🏆 Líder</div>
+          <div class="leader-name">${esc(participanteNome(l.participanteId))}</div>
+          ${t? `<div class="leader-team-name">${esc(t.nome)}</div>` : ''}
+        </div>
+      </div>
+      <div class="leader-stats">
+        <div><div class="n">${l.j}</div><div class="l">Jogos</div></div>
+        <div><div class="n">${l.v}</div><div class="l">Vitórias</div></div>
+        <div><div class="n">${l.e}</div><div class="l">Empates</div></div>
+        <div><div class="n">${l.pts}</div><div class="l">Pontos</div></div>
+      </div>
+    </div>`;
+}
+function renderStandings(rodadaId){
+  const rows = calcularClassificacao(rodadaId);
+  const wrap = document.getElementById('standingsWrap');
+  if(!rows.length){ wrap.innerHTML = `<div class="card empty"><span class="ic">📋</span>Sem dados de classificação.</div>`; return; }
+
+  // evolução: compara com rodada anterior
+  let evoMap = {};
+  const rodadasOrdenadas = STATE.rodadas;
+  let idxAtual = rodadaId ? rodadasOrdenadas.findIndex(r=>r.id===rodadaId) : rodadasOrdenadas.length-1;
+  if(idxAtual>0){
+    const anterior = rodadasOrdenadas[idxAtual-1];
+    const rowsAnt = calcularClassificacao(anterior.id);
+    const posAnt = {}; rowsAnt.forEach(r=>posAnt[r.participanteId]=r.pos);
+    rows.forEach(r=>{
+      if(posAnt[r.participanteId]==null) evoMap[r.participanteId] = 'novo';
+      else evoMap[r.participanteId] = posAnt[r.participanteId]-r.pos;
+    });
+  } else {
+    rows.forEach(r=> evoMap[r.participanteId]='novo');
+  }
+
+  wrap.innerHTML = rows.map(r=>{
+    const ev = evoMap[r.participanteId];
+    let evoHtml;
+    if(ev==='novo') evoHtml = `<span class="evo badge-same">—</span>`;
+    else if(ev>0) evoHtml = `<span class="evo badge-up">▲ ${ev}</span>`;
+    else if(ev<0) evoHtml = `<span class="evo badge-down">▼ ${Math.abs(ev)}</span>`;
+    else evoHtml = `<span class="evo badge-same">▬</span>`;
+    return `
+    <div class="standing-row-wrap" data-toggle="${r.participanteId}">
+      <div class="standing-row ${r.pos<=3?'top3':''}">
+        <div class="pos-num">${r.pos}º</div>
+        <div>${evoHtml}</div>
+        <div>
+          <div class="p-name">${esc(participanteNome(r.participanteId))}</div>
+          <div class="p-sub">
+            <span class="ps-j">${r.j}J</span>
+            <span class="ps-v">${r.v}V</span>
+            <span class="ps-e">${r.e}E</span>
+            <span class="ps-d">${r.d}D</span>
+          </div>
+          <div class="p-sub">
+            <span class="ps-gf">GF ${r.gp}</span>
+            <span class="ps-gs">GS ${r.gc}</span>
+          </div>
+        </div>
+        <div class="p-sg ${r.sg>0?'sg-pos':(r.sg<0?'sg-neg':'sg-zero')}">SG ${r.sg>=0?'+':''}${r.sg}</div>
+        <div class="p-pts">${r.pts}<small>PTS</small></div>
+      </div>
+      <div class="standing-detail" id="detail-${r.participanteId}">
+        <div><div class="n">${r.gp}</div><div class="l">GP</div></div>
+        <div><div class="n">${r.gc}</div><div class="l">GC</div></div>
+        <div><div class="n">${r.sg}</div><div class="l">SG</div></div>
+        <div><div class="n">${r.aproveitamento}%</div><div class="l">Aprov.</div></div>
+        <div><div class="n">${r.v}</div><div class="l">Vit.</div></div>
+        <div><div class="n">${r.d}</div><div class="l">Der.</div></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  wrap.querySelectorAll('.standing-row-wrap').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      document.getElementById('detail-'+el.dataset.toggle).classList.toggle('show');
+    });
+  });
+}
+
+/* =========================================================================
+   UI — ESTATÍSTICAS
+========================================================================= */
+function renderStatsTab(){
+  document.querySelectorAll('.tabs-inline button').forEach(b=>{
+    b.onclick = ()=>{
+      document.querySelectorAll('.tabs-inline button').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      ['rankings','records','times'].forEach(t=>{
+        document.getElementById('stats'+t[0].toUpperCase()+t.slice(1)).style.display = (t===b.dataset.stab)?'block':'none';
+      });
+    };
+  });
+  renderRankings();
+  renderRecords();
+  renderStatsPorTime();
+}
+function renderRankings(){
+  const wrap = document.getElementById('statsRankings');
+  if(!partidasLiga().length){ wrap.innerHTML = `<div class="card empty"><span class="ic">📊</span>Registre partidas para ver rankings.</div>`; return; }
+  const porPart = statsAgregadasPorParticipante();
+  const entries = Object.values(porPart);
+
+  function topN(getFn, n=5, higherBetter=true){
+    return entries.filter(e=>getFn(e)!=null)
+      .sort((a,b)=> higherBetter ? getFn(b)-getFn(a) : getFn(a)-getFn(b))
+      .slice(0,n);
+  }
+  let html = '';
+
+  // melhor ataque
+  const ataque = topN(e=>e.gp);
+  html += rankCardHTML('🔥','Melhor Ataque', ataque.map(e=>[participanteNome(e.participanteId), e.gp+' gols']));
+
+  // melhor defesa (média gols sofridos, min 1 jogo)
+  const defesa = entries.filter(e=>e.jogos>0).sort((a,b)=>(a.gc/a.jogos)-(b.gc/b.jogos)).slice(0,5);
+  html += rankCardHTML('🛡️','Melhor Defesa', defesa.map(e=>[participanteNome(e.participanteId), (e.gc/e.jogos).toFixed(2).replace('.',',')+' gc/jogo · '+e.gc+' total']));
+
+  // mais chutes / chutes a gol
+  STATS_CONFIG.filter(c=>['chutes','chutesGol','passes','passesCertos','escanteios','desarmes','interceptacoes'].includes(c.key)).forEach(cfg=>{
+    const list = entries.filter(e=>e.stats[cfg.key]).sort((a,b)=>b.stats[cfg.key].total-a.stats[cfg.key].total).slice(0,5);
+    if(list.length){
+      const icons = {chutes:'🎯',chutesGol:'🎯',passes:'⚡',passesCertos:'⚡',escanteios:'🚩',desarmes:'🏃',interceptacoes:'🧤'};
+      html += rankCardHTML(icons[cfg.key]||'📌', 'Mais '+cfg.label, list.map(e=>[participanteNome(e.participanteId), e.stats[cfg.key].total]));
+    }
+  });
+
+  // maior posse média
+  const posseList = entries.filter(e=>e.stats.posse && e.stats.posse.n>0).map(e=>({...e, media:e.stats.posse.total/e.stats.posse.n})).sort((a,b)=>b.media-a.media).slice(0,5);
+  if(posseList.length) html += rankCardHTML('📈','Maior Posse Média', posseList.map(e=>[participanteNome(e.participanteId), e.media.toFixed(1).replace('.',',')+'%']));
+
+  wrap.innerHTML = html || `<div class="card empty">Sem dados suficientes.</div>`;
+}
+function rankCardHTML(icon, title, list){
+  if(!list.length) return '';
+  return `<div class="rank-card">
+    <div class="rank-head"><span class="ic">${icon}</span><h4>${esc(title)}</h4></div>
+    ${list.map((item,i)=>`<div class="rank-item"><span class="rk">${i+1}º</span><span class="nm">${esc(item[0])}</span><span class="vv">${esc(item[1])}</span></div>`).join('')}
+  </div>`;
+}
+function renderRecords(){
+  const wrap = document.getElementById('statsRecords');
+  if(!partidasLiga().length){ wrap.innerHTML = `<div class="card empty"><span class="ic">🏆</span>Sem recordes ainda.</div>`; return; }
+  const rec = calcularRecordes();
+  let html = '';
+  if(rec.maiorGoleada){
+    const m = rec.maiorGoleada;
+    html += recordCardHTML('🏆','Maior Goleada', matchLineHTML(m));
+  }
+  if(rec.maisGolsPartida){
+    const m = rec.maisGolsPartida;
+    html += recordCardHTML('⚽','Mais Gols em uma Partida ('+(m.placar[0]+m.placar[1])+')', matchLineHTML(m));
+  }
+  if(rec.maiorSequencia){
+    html += recordCardHTML('🔥','Maior Sequência de Vitórias', `<div style="text-align:center; padding:6px 0"><b>${esc(participanteNome(rec.maiorSequencia.participanteId))}</b> — ${rec.maiorSequencia.valor} vitórias seguidas</div>`);
+  }
+  if(rec.melhorDefesa){
+    html += recordCardHTML('🛡️','Melhor Defesa (média)', `<div style="text-align:center; padding:6px 0"><b>${esc(participanteNome(rec.melhorDefesa.participanteId))}</b> — ${rec.melhorDefesa.media.toFixed(2).replace('.',',')} gols sofridos/jogo</div>`);
+  }
+  ['chutes','chutesGol','passes','desarmes'].forEach(key=>{
+    const r = rec[key+'Recorde'];
+    if(r){
+      const cfg = STATS_CONFIG.find(c=>c.key===key);
+      const pid = r.match.participantes[r.side];
+      html += recordCardHTML('🎯','Mais '+cfg.label+' em uma Partida', `<div style="text-align:center; padding:6px 0"><b>${esc(participanteNome(pid))}</b> — ${r.valor}</div>`);
+    }
+  });
+  if(rec.maiorPosse){
+    const pid = rec.maiorPosse.match.participantes[rec.maiorPosse.side];
+    html += recordCardHTML('📈','Maior Posse de Bola em uma Partida', `<div style="text-align:center; padding:6px 0"><b>${esc(participanteNome(pid))}</b> — ${rec.maiorPosse.valor}%</div>`);
+  }
+  wrap.innerHTML = html || `<div class="card empty">Sem recordes suficientes.</div>`;
+}
+function recordCardHTML(icon,title,inner){
+  return `<div class="rank-card"><div class="rank-head"><span class="ic">${icon}</span><h4>${esc(title)}</h4></div>${inner}</div>`;
+}
+function matchLineHTML(m){
+  return `<div class="goleada-line">
+    ${shieldHTML(m.times[0])}
+    <span class="sc">${m.placar[0]} × ${m.placar[1]}</span>
+    ${shieldHTML(m.times[1])}
+  </div>
+  <div style="text-align:center; font-size:11.5px; color:var(--text-mute)">${esc(timeNome(m.times[0]))} vs ${esc(timeNome(m.times[1]))} · ${esc(participanteNome(m.participantes[0]))} × ${esc(participanteNome(m.participantes[1]))}</div>`;
+}
+function renderStatsPorTime(){
+  const wrap = document.getElementById('statsTimes');
+  const porTime = statsAgregadasPorTime();
+  const entries = Object.values(porTime);
+  if(!entries.length){ wrap.innerHTML = `<div class="card empty"><span class="ic">🛡️</span>Nenhum time com partidas ainda.</div>`; return; }
+  entries.sort((a,b)=>b.jogos-a.jogos);
+  wrap.innerHTML = entries.map(r=>`
+    <div class="rank-card">
+      <div class="rank-head">${shieldHTML(r.timeId,'shield')}<h4>${esc(timeNome(r.timeId))}</h4></div>
+      <div class="leader-stats" style="grid-template-columns:repeat(4,1fr)">
+        <div><div class="n" style="font-size:15px">${r.jogos}</div><div class="l">Jogos</div></div>
+        <div><div class="n" style="font-size:15px">${r.v}</div><div class="l">Vitórias</div></div>
+        <div><div class="n" style="font-size:15px">${r.gp}</div><div class="l">Gols</div></div>
+        <div><div class="n" style="font-size:15px">${r.stats.chutes? r.stats.chutes.total:0}</div><div class="l">Chutes</div></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* =========================================================================
+   UI — REGISTROS (histórico + import flow)
+========================================================================= */
+function renderRegistros(){
+  const wrap = document.getElementById('historyWrap');
+  const partidasArr = partidasLiga();
+  document.getElementById('histCount').textContent = partidasArr.length+' partida(s)';
+  if(!partidasArr.length){ wrap.innerHTML = `<div class="card empty"><span class="ic">📋</span>Nenhuma partida registrada. Importe um print para começar.</div>`; return; }
+
+  const byRound = {};
+  partidasArr.forEach(m=>{ (byRound[m.rodadaId] = byRound[m.rodadaId]||[]).push(m); });
+  const roundIdsOrdered = STATE.rodadas.map(r=>r.id).filter(id=>byRound[id]).reverse();
+
+  wrap.innerHTML = roundIdsOrdered.map(rid=>{
+    const rodada = STATE.rodadas.find(r=>r.id===rid);
+    const matches = byRound[rid].slice().reverse();
+    return `<div class="section-title" style="margin:18px 0 8px"><h2>${esc(rodada? rodada.nome : 'Sem rodada')}</h2></div>` +
+      matches.map(m=>matchCardHTML(m)).join('');
+  }).join('');
+
+  wrap.querySelectorAll('[data-detail]').forEach(el=> el.addEventListener('click', ()=>openMatchDetail(Number(el.dataset.detail))));
+  wrap.querySelectorAll('[data-edit]').forEach(el=> el.addEventListener('click', ()=>openMatchForm(Number(el.dataset.edit))));
+  wrap.querySelectorAll('[data-del]').forEach(el=> el.addEventListener('click', ()=>confirmDeleteMatch(Number(el.dataset.del))));
+}
+function matchCardHTML(m){
+  const chutes = m.stats.chutes? `${m.stats.chutes[0]} × ${m.stats.chutes[1]}` : '—';
+  const chutesGol = m.stats.chutesGol? `${m.stats.chutesGol[0]} × ${m.stats.chutesGol[1]}` : '—';
+  return `<div class="match-card">
+    <div class="match-top"><span class="match-round-tag">${esc(fmtDate(m.dataRegistro))}</span></div>
+    <div class="scoreboard">
+      <div class="sb-side left">
+        <div class="sb-team">${shieldHTML(m.times[0])}<span class="sb-team-name">${esc(timeNome(m.times[0]))}</span></div>
+        <div class="sb-participant">${esc(participanteNome(m.participantes[0]))}</div>
+      </div>
+      <div class="sb-score">${m.placar[0]}<span class="x">×</span>${m.placar[1]}</div>
+      <div class="sb-side right">
+        <div class="sb-team">${shieldHTML(m.times[1])}<span class="sb-team-name">${esc(timeNome(m.times[1]))}</span></div>
+        <div class="sb-participant">${esc(participanteNome(m.participantes[1]))}</div>
+      </div>
+    </div>
+    <div class="match-mini-stats"><span>Chutes: ${chutes}</span><span>No gol: ${chutesGol}</span></div>
+    <div class="match-actions">
+      <button class="btn btn-sm" data-detail="${m.id}">Ver detalhes</button>
+      <button class="btn btn-sm" data-edit="${m.id}">Editar</button>
+      <button class="btn btn-sm btn-danger" data-del="${m.id}">Excluir</button>
+    </div>
+  </div>`;
+}
+function confirmDeleteMatch(id){
+  openModal(`
+    <div class="modal-head"><h3>Excluir Partida</h3><button class="close-x" data-close>✕</button></div>
+    <p style="color:var(--text-dim); font-size:14px">Tem certeza que deseja excluir esta partida? Essa ação não pode ser desfeita e a classificação será recalculada.</p>
+    <div style="display:flex; gap:10px; margin-top:16px">
+      <button class="btn btn-block" data-close>Cancelar</button>
+      <button class="btn btn-danger btn-block" id="confirmDelBtn">Excluir</button>
+    </div>
+  `);
+  document.getElementById('confirmDelBtn').onclick = async ()=>{
+    await excluirPartida(id);
+    closeModal();
+    showToast('Partida excluída.');
+    renderRegistros(); renderLobby();
+  };
+}
+function openMatchDetail(id){
+  const m = STATE.partidas.find(x=>x.id===id);
+  if(!m) return;
+  const statsRows = STATS_CONFIG.filter(c=>m.stats[c.key]).map(c=>`
+    <tr><td class="lbl">${esc(c.label)}</td><td style="text-align:center">${m.stats[c.key][0]}${c.pct?'%':''}</td><td style="text-align:center">${m.stats[c.key][1]}${c.pct?'%':''}</td></tr>
+  `).join('');
+  const rodada = STATE.rodadas.find(r=>r.id===m.rodadaId);
+  openModal(`
+    <div class="modal-head"><h3>Detalhes da Partida</h3><button class="close-x" data-close>✕</button></div>
+    <div class="scoreboard" style="margin-bottom:12px">
+      <div class="sb-side left">${shieldHTML(m.times[0],'shield-lg')}<span class="sb-team-name">${esc(timeNome(m.times[0]))}</span><div class="sb-participant">${esc(participanteNome(m.participantes[0]))}</div></div>
+      <div class="sb-score">${m.placar[0]}<span class="x">×</span>${m.placar[1]}</div>
+      <div class="sb-side right">${shieldHTML(m.times[1],'shield-lg')}<span class="sb-team-name">${esc(timeNome(m.times[1]))}</span><div class="sb-participant">${esc(participanteNome(m.participantes[1]))}</div></div>
+    </div>
+    <div class="pill" style="margin-bottom:10px">${esc(rodada?rodada.nome:'Sem rodada')} · ${esc(fmtDate(m.dataRegistro))}</div>
+    ${statsRows? `<table class="confirm-stats-table"><thead><tr><th></th><th>${esc(timeNome(m.times[0]))}</th><th>${esc(timeNome(m.times[1]))}</th></tr></thead><tbody>${statsRows}</tbody></table>` : `<p style="color:var(--text-mute); font-size:13px">Sem estatísticas registradas.</p>`}
+    ${m.imagemOriginal? `<div class="hr"></div><img src="${m.imagemOriginal}" style="width:100%; border-radius:12px; border:1px solid var(--panel-line)">` : ''}
+  `);
+}
+
+/* =========================================================================
+   FLUXO DE IMPORTAÇÃO / FORMULÁRIO DE PARTIDA (novo & edição)
+========================================================================= */
+let formDraft = null; // estado do formulário em edição/importação
+
+// monta as opções do select de participante, priorizando quem costuma usar o time selecionado (⭐)
+function buildPartOptionsHTML(selectedId, assocIds){
+  assocIds = assocIds || new Set();
+  const sorted = [...STATE.participantes].sort((a,b)=>{
+    const aa = assocIds.has(a.id), bb = assocIds.has(b.id);
+    if(aa!==bb) return aa? -1 : 1;
+    return a.nome.localeCompare(b.nome);
+  });
+  return `<option value="">Selecionar participante…</option>` +
+    sorted.map(p=>`<option value="${p.id}" ${Number(selectedId)===p.id?'selected':''}>${assocIds.has(p.id)?'⭐ ':''}${esc(p.nome)}</option>`).join('') +
+    `<option value="__new">+ Novo participante…</option>`;
+}
+// ao trocar o time selecionado, atualiza a lista de participantes e sugere automaticamente
+// quem costuma jogar com aquele time (se houver associação única no cadastro)
+function refreshParticipantSuggestion(timeSelectId, partSelectId){
+  const timeSel = document.getElementById(timeSelectId), partSel = document.getElementById(partSelectId);
+  if(!timeSel || !partSel) return;
+  const tid = timeSel.value;
+  const assoc = (tid && tid!=='__new') ? new Set(participantesPorTime(Number(tid)).map(p=>p.id)) : new Set();
+  const current = partSel.value;
+  let target = (current && current!=='__new' && current!=='') ? Number(current) : null;
+  if(assoc.size===1) target = [...assoc][0];
+  partSel.innerHTML = buildPartOptionsHTML(target, assoc);
+}
+
+function blankDraft(){
+  return {
+    editId:null, imagemOriginal:null,
+    time1Id:null, time2Id:null, time1NomeDetectado:'', time2NomeDetectado:'',
+    time1EscudoDetectado:null, time2EscudoDetectado:null, textoOCRBruto:null,
+    placar1:0, placar2:0, participante1Id:null, participante2Id:null,
+    rodadaId: rodadaAtualOuNova()? rodadaAtualOuNova().id : null,
+    stats:{}
+  };
+}
+
+document.getElementById('btnImport').addEventListener('click', ()=> document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+  await runImportFlow(file);
+});
+document.getElementById('btnManual').addEventListener('click', ()=>{
+  formDraft = blankDraft();
+  openMatchForm(null, formDraft);
+});
+
+async function atualizarEscudoTime(id, escudo){
+  const atual = await dbGet('times', id);
+  if(!atual) return;
+  await dbPut('times', {...atual, escudo});
+}
+
+// Preenche retroativamente o escudo de times que já estão cadastrados mas ficaram sem
+// imagem (ex.: times criados antes do recorte automático existir, ou criados manualmente).
+// Usa o print original que já fica salvo em cada partida no histórico.
+async function backfillEscudosDeTimes(){
+  let atualizou = false;
+  const jaProcessados = new Set();
+  for(const m of STATE.partidas){
+    if(!m.imagemOriginal || !Array.isArray(m.times)) continue;
+    const t1 = timeById(m.times[0]);
+    const t2 = timeById(m.times[1]);
+    const precisa1 = t1 && !t1.escudo && !jaProcessados.has(t1.id);
+    const precisa2 = t2 && !t2.escudo && !jaProcessados.has(t2.id);
+    if(!precisa1 && !precisa2) continue;
+    try{
+      const escudos = await extrairEscudosDoPrint(m.imagemOriginal);
+      if(precisa1 && escudos.escudo1){ await atualizarEscudoTime(t1.id, escudos.escudo1); jaProcessados.add(t1.id); atualizou = true; }
+      if(precisa2 && escudos.escudo2){ await atualizarEscudoTime(t2.id, escudos.escudo2); jaProcessados.add(t2.id); atualizou = true; }
+    }catch(err){ /* segue tentando as outras partidas */ }
+  }
+  if(atualizou) await reloadState();
+  return atualizou;
+}
+
+async function runImportFlow(file){
+  openModal(`
+    <div class="modal-head"><h3>Processando Print</h3></div>
+    <div style="text-align:center; padding:10px 0 4px">
+      <div style="font-size:34px">📸</div>
+      <div class="ocr-progress">
+        <div class="ocr-bar"><div class="ocr-bar-fill" id="ocrFill"></div></div>
+        <div class="ocr-status" id="ocrStatus">Preparando imagem…</div>
+      </div>
+    </div>
+  `, {closable:false});
+
+  try{
+    const compressed = await fileToCompressedDataURL(file, 1000, 0.75);
+    const original = await fileToDataURL(file);
+    const imagemOCR = await prepararImagemParaOCR(original, 1400);
+    document.getElementById('ocrStatus').textContent = 'Lendo imagem (OCR)…';
+    let text = '';
+    try{
+      text = await rodarOCR(imagemOCR, (m)=>{
+        if(m.status && m.progress!=null){
+          document.getElementById('ocrFill').style.width = Math.round(m.progress*100)+'%';
+          document.getElementById('ocrStatus').textContent = traduzStatusOCR(m.status)+' '+Math.round(m.progress*100)+'%';
+        }
+      });
+    }catch(err){
+      showToast('OCR indisponível — preencha manualmente.');
+    }
+    const extraido = text ? extrairDadosDoPrint(text) : {time1Nome:null,time2Nome:null,placar1:null,placar2:null,stats:{}};
+    const escudos = await extrairEscudosDoPrint(compressed);
+
+    formDraft = blankDraft();
+    formDraft.imagemOriginal = compressed;
+    formDraft.placar1 = extraido.placar1 ?? 0;
+    formDraft.placar2 = extraido.placar2 ?? 0;
+    formDraft.stats = extraido.stats || {};
+    formDraft.time1NomeDetectado = extraido.time1Nome || '';
+    formDraft.time2NomeDetectado = extraido.time2Nome || '';
+    formDraft.time1EscudoDetectado = escudos.escudo1;
+    formDraft.time2EscudoDetectado = escudos.escudo2;
+    formDraft.textoOCRBruto = text;
+    const t1 = identificarTime(extraido.time1Nome);
+    const t2 = identificarTime(extraido.time2Nome);
+    const criados = [];
+    if(t1){
+      formDraft.time1Id = t1.id;
+      // só preenche o escudo se o time cadastrado ainda não tiver um (nunca sobrescreve)
+      if(!t1.escudo && escudos.escudo1) await atualizarEscudoTime(t1.id, escudos.escudo1);
+    } else if(extraido.time1Nome && extraido.time1Nome.replace(/[^A-Za-zÀ-ÿ]/g,'').length>=3){
+      // time não encontrado no cadastro: cadastra automaticamente com o nome e o escudo detectados
+      const novoId = await adicionarTime(extraido.time1Nome, '', escudos.escudo1);
+      if(novoId){ formDraft.time1Id = novoId; criados.push(extraido.time1Nome); }
+    }
+    if(t2){
+      formDraft.time2Id = t2.id;
+      if(!t2.escudo && escudos.escudo2) await atualizarEscudoTime(t2.id, escudos.escudo2);
+    } else if(extraido.time2Nome && extraido.time2Nome.replace(/[^A-Za-zÀ-ÿ]/g,'').length>=3){
+      const novoId = await adicionarTime(extraido.time2Nome, '', escudos.escudo2);
+      if(novoId){ formDraft.time2Id = novoId; criados.push(extraido.time2Nome); }
+    }
+    if((t1 && !t1.escudo && escudos.escudo1) || (t2 && !t2.escudo && escudos.escudo2)) await reloadState();
+    if(criados.length) showToast('Time(s) cadastrado(s) automaticamente: '+criados.join(', '));
+
+    openMatchForm(null, formDraft, {fromOCR:true});
+  }catch(err){
+    closeModal();
+    showToast('Não foi possível processar o print.');
+  }
+}
+function traduzStatusOCR(status){
+  const map = {
+    'loading tesseract core':'Carregando motor',
+    'initializing tesseract':'Inicializando',
+    'loading language traineddata':'Carregando idioma',
+    'initializing api':'Preparando',
+    'recognizing text':'Reconhecendo texto'
+  };
+  return map[status] || 'Processando';
+}
+
+/* ---- formulário de confirmação / edição de partida ---- */
+function openMatchForm(matchId, draftOverride, opts={}){
+  let draft;
+  if(matchId!=null){
+    const m = STATE.partidas.find(x=>x.id===matchId);
+    draft = {
+      editId:m.id, imagemOriginal:m.imagemOriginal,
+      time1Id:m.times[0], time2Id:m.times[1],
+      placar1:m.placar[0], placar2:m.placar[1],
+      participante1Id:m.participantes[0], participante2Id:m.participantes[1],
+      rodadaId:m.rodadaId, stats:{...m.stats}
+    };
+  } else {
+    draft = draftOverride || blankDraft();
+  }
+  formDraft = draft;
+  const copaCtx = opts.copaContexto || null;
+
+  const teamOptions = (selId)=> `<option value="">Selecionar time…</option>` + STATE.times.map(t=>`<option value="${t.id}" ${draft[selId]===t.id?'selected':''}>${esc(t.nome)}</option>`).join('') + `<option value="__new">+ Novo time…</option>`;
+  const roundOptions = STATE.rodadas.map(r=>`<option value="${r.id}" ${draft.rodadaId===r.id?'selected':''}>${esc(r.nome)}</option>`).join('') + `<option value="__new">+ Nova rodada…</option>`;
+
+  // sugere automaticamente o participante com base no time selecionado (times habituais do cadastro)
+  const assoc1 = draft.time1Id? new Set(participantesPorTime(draft.time1Id).map(p=>p.id)) : new Set();
+  const assoc2 = draft.time2Id? new Set(participantesPorTime(draft.time2Id).map(p=>p.id)) : new Set();
+  let initialP1 = draft.participante1Id || (assoc1.size===1 ? [...assoc1][0] : null);
+  let initialP2 = draft.participante2Id || (assoc2.size===1 ? [...assoc2][0] : null);
+
+  const statsRowsHTML = STATS_CONFIG.map(c=>{
+    const arr = draft.stats[c.key] || ['',''];
+    return `<tr>
+      <td class="lbl">${esc(c.label)}${c.pct?' (%)':''}</td>
+      <td><input type="number" min="0" data-stat="${c.key}" data-side="0" value="${arr[0]??''}"></td>
+      <td><input type="number" min="0" data-stat="${c.key}" data-side="1" value="${arr[1]??''}"></td>
+    </tr>`;
+  }).join('');
+
+  openModal(`
+    <div class="modal-head"><h3>${matchId!=null?'Editar Partida':(copaCtx?'Confirmar Jogo da Copa':'Confirmar Partida')}</h3><button class="close-x" data-close>✕</button></div>
+    ${copaCtx? `<div class="pill" style="margin-bottom:10px">⚔️ ${esc(copaCtx.copaNome)} · ${esc(FASES_LABEL[copaCtx.faseKey])} · Jogo de ${copaCtx.perna==='ida'?'Ida':'Volta'}</div>` : ''}
+    ${opts.fromOCR? `<div class="warn-box">O OCR pode cometer erros. Confira e corrija os campos antes de confirmar.</div>` : ''}
+    ${(opts.fromOCR && draft.textoOCRBruto)? `
+      <details style="margin-bottom:14px">
+        <summary style="cursor:pointer; font-size:11.5px; color:var(--text-mute); font-weight:700; text-transform:uppercase; letter-spacing:.04em">🔍 Ver texto bruto lido pelo OCR (debug)</summary>
+        <pre style="white-space:pre-wrap; font-size:11px; font-family:'JetBrains Mono',monospace; color:var(--text-dim); background:var(--panel-hi); border:1px solid var(--panel-line); border-radius:10px; padding:10px; margin-top:8px; max-height:200px; overflow-y:auto">${esc(draft.textoOCRBruto)}</pre>
+      </details>` : ''}
+
+    ${copaCtx? '' : `<div class="field"><label>Rodada</label><select id="fRodada">${roundOptions}</select></div>`}
+
+    <div class="grid2">
+      <div class="field"><label>Time 1 ${draft.time1NomeDetectado?('(detectado: '+esc(draft.time1NomeDetectado)+')'):''}</label>${draft.time1EscudoDetectado?`<img src="${draft.time1EscudoDetectado}" alt="Escudo detectado" style="width:40px;height:40px;border-radius:8px;object-fit:cover;margin-bottom:6px;border:1px solid var(--panel-line)">`:''}<select id="fTime1" ${copaCtx?'disabled':''}>${teamOptions('time1Id')}</select></div>
+      <div class="field"><label>Time 2 ${draft.time2NomeDetectado?('(detectado: '+esc(draft.time2NomeDetectado)+')'):''}</label>${draft.time2EscudoDetectado?`<img src="${draft.time2EscudoDetectado}" alt="Escudo detectado" style="width:40px;height:40px;border-radius:8px;object-fit:cover;margin-bottom:6px;border:1px solid var(--panel-line)">`:''}<select id="fTime2" ${copaCtx?'disabled':''}>${teamOptions('time2Id')}</select></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Placar Time 1</label><input type="number" min="0" id="fPlacar1" value="${draft.placar1}"></div>
+      <div class="field"><label>Placar Time 2</label><input type="number" min="0" id="fPlacar2" value="${draft.placar2}"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Quem jogou com o Time 1?</label><select id="fPart1">${buildPartOptionsHTML(initialP1, assoc1)}</select></div>
+      <div class="field"><label>Quem jogou com o Time 2?</label><select id="fPart2">${buildPartOptionsHTML(initialP2, assoc2)}</select></div>
+    </div>
+    <div class="pill" style="margin-bottom:8px">⭐ participante já vinculado a este time no cadastro</div>
+
+    <div class="section-title" style="margin:16px 0 8px"><h2 style="font-size:12px">Estatísticas</h2></div>
+    <table class="confirm-stats-table">
+      <thead><tr><th></th><th>Time 1</th><th>Time 2</th></tr></thead>
+      <tbody>${statsRowsHTML}</tbody>
+    </table>
+
+    <div style="display:flex; gap:10px; margin-top:20px">
+      <button class="btn btn-block" data-close>✕ Cancelar</button>
+      <button class="btn btn-primary btn-block" id="btnConfirmMatch">✓ Confirmar</button>
+    </div>
+  `, {wide:true});
+
+  bindSelectNewOption('fTime1', async(val)=>{ if(val==='__new') await promptNewTeamInline('fTime1', draft.time1EscudoDetectado); refreshParticipantSuggestion('fTime1','fPart1'); });
+  bindSelectNewOption('fTime2', async(val)=>{ if(val==='__new') await promptNewTeamInline('fTime2', draft.time2EscudoDetectado); refreshParticipantSuggestion('fTime2','fPart2'); });
+  bindSelectNewOption('fPart1', async(val)=>{ if(val==='__new') await promptNewParticipantInline('fPart1'); });
+  bindSelectNewOption('fPart2', async(val)=>{ if(val==='__new') await promptNewParticipantInline('fPart2'); });
+  if(!copaCtx) bindSelectNewOption('fRodada', async(val)=>{ if(val==='__new') await promptNewRoundInline(); });
+
+  document.getElementById('btnConfirmMatch').onclick = ()=> submitMatchForm(matchId, copaCtx);
+}
+function bindSelectNewOption(id, handler){
+  const el = document.getElementById(id);
+  el.addEventListener('change', ()=> handler(el.value));
+}
+async function promptNewTeamInline(selectId, escudoSugerido){
+  const nome = prompt('Nome do novo time:');
+  if(!nome) { document.getElementById(selectId).value=''; return; }
+  const id = await adicionarTime(nome, '', escudoSugerido || null);
+  const sel = document.getElementById(selectId);
+  const opt = document.createElement('option'); opt.value=id; opt.textContent=nome; opt.selected=true;
+  sel.insertBefore(opt, sel.lastElementChild);
+  showToast(escudoSugerido ? 'Time cadastrado com o escudo detectado.' : 'Time cadastrado.');
+}
+async function promptNewParticipantInline(selectId){
+  const nome = prompt('Nome do novo participante:');
+  if(!nome){ document.getElementById(selectId).value=''; return; }
+  const id = await adicionarParticipante(nome);
+  const sel = document.getElementById(selectId);
+  const opt = document.createElement('option'); opt.value=id; opt.textContent=nome; opt.selected=true;
+  sel.insertBefore(opt, sel.lastElementChild);
+  showToast('Participante cadastrado.');
+}
+async function promptNewRoundInline(){
+  const nome = prompt('Nome da nova rodada (deixe em branco para automático):');
+  const id = await criarRodada(nome && nome.trim() ? nome.trim() : null);
+  const sel = document.getElementById('fRodada');
+  const r = STATE.rodadas.find(x=>x.id===id);
+  const opt = document.createElement('option'); opt.value=id; opt.textContent=r.nome; opt.selected=true;
+  sel.insertBefore(opt, sel.lastElementChild);
+  showToast('Rodada criada.');
+}
+async function submitMatchForm(matchId, copaCtx){
+  const t1 = document.getElementById('fTime1').value, t2 = document.getElementById('fTime2').value;
+  const p1 = document.getElementById('fPart1').value, p2 = document.getElementById('fPart2').value;
+  const rodadaId = copaCtx ? null : document.getElementById('fRodada').value;
+  if(!t1 || t1==='__new' || !t2 || t2==='__new'){ showToast('Selecione os dois times.'); return; }
+  if(!p1 || p1==='__new' || !p2 || p2==='__new'){ showToast('Selecione os dois participantes.'); return; }
+  if(!copaCtx && (!rodadaId || rodadaId==='__new')){ showToast('Selecione a rodada.'); return; }
+
+  const stats = {};
+  document.querySelectorAll('[data-stat]').forEach(inp=>{
+    const key = inp.dataset.stat, side = Number(inp.dataset.side), val = inp.value;
+    if(!stats[key]) stats[key] = ['',''];
+    stats[key][side] = val===''? '' : Number(val);
+  });
+  Object.keys(stats).forEach(k=>{ if(stats[k][0]==='' && stats[k][1]==='') delete stats[k]; });
+
+  const placar = [Number(document.getElementById('fPlacar1').value)||0, Number(document.getElementById('fPlacar2').value)||0];
+  const partida = {
+    rodadaId: copaCtx ? null : Number(rodadaId),
+    times: [Number(t1), Number(t2)],
+    placar,
+    participantes: [Number(p1), Number(p2)],
+    stats,
+    imagemOriginal: formDraft ? formDraft.imagemOriginal : null,
+    competicao: copaCtx ? 'copa' : 'liga',
+    ...(copaCtx ? { copaId:copaCtx.copaId, copaFaseKey:copaCtx.faseKey, copaConfrontoIdx:copaCtx.confrontoIdx, copaPerna:copaCtx.perna } : {})
+  };
+
+  let partidaId = matchId;
+  if(matchId!=null){ await editarPartida(matchId, partida); showToast('Partida atualizada.'); }
+  else { partidaId = await adicionarPartida(partida); showToast('Partida salva!'); }
+
+  closeModal();
+  if(copaCtx){
+    await registrarResultadoConfronto(copaCtx.copaId, copaCtx.faseKey, copaCtx.confrontoIdx, copaCtx.perna, partidaId, Number(t1), Number(t2), placar);
+    renderCopa();
+  } else {
+    renderRegistros(); renderLobby();
+  }
+}
+
+/* =========================================================================
+   MÓDULO: COPA (mata-mata, ida e volta, critério de saldo de gols + pênaltis)
+========================================================================= */
+const FASES_ORDEM = ['oitavas','quartas','semi','final'];
+const FASES_LABEL = { oitavas:'Oitavas de Final', quartas:'Quartas de Final', semi:'Semifinal', final:'Final' };
+const FASES_TAMANHO = { oitavas:8, quartas:4, semi:2, final:1 }; // nº de confrontos na fase
+
+function copaAtiva(){
+  // a copa em andamento mais recente; se todas estiverem encerradas, mostra a última criada
+  return [...STATE.copas].reverse().find(c=>c.faseAtual!=='encerrada') || STATE.copas[STATE.copas.length-1] || null;
+}
+function gerarConfrontos(participantesTimes){
+  // participantesTimes já vem na ordem do chaveamento: 1ºx2º, 3ºx4º, ...
+  const confrontos = [];
+  for(let i=0;i<participantesTimes.length;i+=2){
+    const A = participantesTimes[i], B = participantesTimes[i+1];
+    confrontos.push({
+      participanteAId:A.participanteId, timeAId:A.timeId,
+      participanteBId:B.participanteId, timeBId:B.timeId,
+      idaPartidaId:null, voltaPartidaId:null,
+      penaltis:null, vencedorParticipanteId:null
+    });
+  }
+  return confrontos;
+}
+async function criarCopa(nome, faseInicial, participantesTimes){
+  const copa = {
+    nome:(nome||'').trim(), faseAtual:faseInicial,
+    fases:{ [faseInicial]: gerarConfrontos(participantesTimes) },
+    campeaoParticipanteId:null, campeaoTimeId:null,
+    criadoEm:new Date().toISOString()
+  };
+  const id = await dbPut('copas', copa);
+  await reloadState();
+  return id;
+}
+async function salvarCopa(copa){ await dbPut('copas', copa); await reloadState(); }
+async function excluirCopa(id){ await dbDelete('copas', id); await reloadState(); }
+
+// soma os placares de ida+volta do ponto de vista de cada lado do confronto
+function agregadoConfronto(confronto){
+  const ida = confronto.idaPartidaId!=null ? STATE.partidas.find(m=>m.id===confronto.idaPartidaId) : null;
+  const volta = confronto.voltaPartidaId!=null ? STATE.partidas.find(m=>m.id===confronto.voltaPartidaId) : null;
+  let golsA=0, golsB=0;
+  [ida, volta].forEach(m=>{
+    if(!m) return;
+    const idxA = m.times[0]===confronto.timeAId ? 0 : (m.times[1]===confronto.timeAId ? 1 : null);
+    if(idxA==null) return;
+    golsA += m.placar[idxA]||0; golsB += m.placar[1-idxA]||0;
+  });
+  return { golsA, golsB, temIda:!!ida, temVolta:!!volta };
+}
+// recalcula o classificado do confronto: agregado de gols e, em caso de empate, pênaltis
+function decidirVencedor(confronto){
+  const { golsA, golsB, temIda, temVolta } = agregadoConfronto(confronto);
+  if(!temIda || !temVolta){ confronto.vencedorParticipanteId = null; return; }
+  if(golsA>golsB) confronto.vencedorParticipanteId = confronto.participanteAId;
+  else if(golsB>golsA) confronto.vencedorParticipanteId = confronto.participanteBId;
+  else if(confronto.penaltis && confronto.penaltis.a!==confronto.penaltis.b){
+    confronto.vencedorParticipanteId = confronto.penaltis.a>confronto.penaltis.b ? confronto.participanteAId : confronto.participanteBId;
+  } else {
+    confronto.vencedorParticipanteId = null; // empate no agregado — precisa dos pênaltis
+  }
+}
+async function registrarResultadoConfronto(copaId, faseKey, confrontoIdx, perna, partidaId){
+  const copa = STATE.copas.find(c=>c.id===copaId);
+  if(!copa) return;
+  const confronto = copa.fases[faseKey][confrontoIdx];
+  if(perna==='ida') confronto.idaPartidaId = partidaId; else confronto.voltaPartidaId = partidaId;
+  decidirVencedor(confronto);
+  await salvarCopa(copa);
+}
+async function registrarPenaltis(copaId, faseKey, confrontoIdx, penA, penB){
+  const copa = STATE.copas.find(c=>c.id===copaId);
+  if(!copa) return;
+  const confronto = copa.fases[faseKey][confrontoIdx];
+  confronto.penaltis = { a:penA, b:penB };
+  decidirVencedor(confronto);
+  await salvarCopa(copa);
+  renderCopa();
+}
+function faseCompleta(copa, faseKey){
+  const confrontos = copa.fases[faseKey];
+  return !!(confrontos && confrontos.length && confrontos.every(c=>c.vencedorParticipanteId!=null));
+}
+async function avancarFase(copaId, faseKey){
+  const copa = STATE.copas.find(c=>c.id===copaId);
+  if(!copa) return;
+  if(!faseCompleta(copa, faseKey)){ showToast('Ainda há confronto(s) sem vencedor definido nesta fase.'); return; }
+  if(faseKey==='final'){
+    const final = copa.fases.final[0];
+    copa.faseAtual = 'encerrada';
+    copa.campeaoParticipanteId = final.vencedorParticipanteId;
+    copa.campeaoTimeId = final.vencedorParticipanteId===final.participanteAId ? final.timeAId : final.timeBId;
+    await salvarCopa(copa);
+    showToast('🏆 Copa encerrada!');
+    renderCopa();
+    return;
+  }
+  const idx = FASES_ORDEM.indexOf(faseKey);
+  const proximaFase = FASES_ORDEM[idx+1];
+  const vencedores = copa.fases[faseKey].map(c=>({
+    participanteId:c.vencedorParticipanteId,
+    timeId: c.vencedorParticipanteId===c.participanteAId ? c.timeAId : c.timeBId
+  }));
+  copa.fases[proximaFase] = gerarConfrontos(vencedores);
+  copa.faseAtual = proximaFase;
+  await salvarCopa(copa);
+  showToast('Fase seguinte gerada: '+FASES_LABEL[proximaFase]);
+  renderCopa();
+}
+
+/* ---- UI: aba Copa ---- */
+function renderCopa(){
+  const wrap = document.getElementById('copaWrap');
+  const copa = copaAtiva();
+  if(!copa){
+    wrap.innerHTML = `
+      <div class="import-hero">
+        <div class="ic">⚔️</div>
+        <h3>Nenhuma Copa Criada</h3>
+        <p>Monte um mata-mata com oitavas, quartas, semi e final — jogos de ida e volta, critério de saldo de gols e pênaltis em caso de empate.</p>
+        <button class="btn btn-primary btn-block" id="btnCriarCopa">+ Criar Copa</button>
+      </div>`;
+    document.getElementById('btnCriarCopa').onclick = abrirModalCriarCopa;
+    return;
+  }
+  const fasesHTML = FASES_ORDEM.filter(f=>copa.fases[f]).map(faseKey=>renderFaseHTML(copa, faseKey)).join('');
+  const campeaoHTML = copa.faseAtual==='encerrada' ? renderCampeaoCopaHTML(copa) : '';
+
+  wrap.innerHTML = `
+    <div class="copa-head-card">
+      <div class="copa-head-title">⚔️ ${esc(copa.nome)}</div>
+      <div class="copa-head-sub">${copa.faseAtual==='encerrada'?'Encerrada':'Fase atual: '+FASES_LABEL[copa.faseAtual]}</div>
+    </div>
+    ${campeaoHTML}
+    ${fasesHTML}
+    <button class="btn btn-ghost btn-block" id="btnNovaCopa" style="margin-top:18px">+ Nova Copa</button>
+  `;
+  document.getElementById('btnNovaCopa').onclick = abrirModalCriarCopa;
+  wrap.querySelectorAll('[data-copa-import]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const [faseKey, idx, perna] = btn.dataset.copaImport.split('|');
+      abrirImportCopa(copa.id, faseKey, Number(idx), perna);
+    });
+  });
+  wrap.querySelectorAll('[data-copa-editleg]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const [faseKey, idx, perna] = btn.dataset.copaEditleg.split('|');
+      editarJogoCopa(copa.id, faseKey, Number(idx), perna);
+    });
+  });
+  wrap.querySelectorAll('[data-copa-avancar]').forEach(btn=>{
+    btn.addEventListener('click', ()=> avancarFase(copa.id, btn.dataset.copaAvancar));
+  });
+  wrap.querySelectorAll('[data-copa-penaltis]').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const [faseKey, idx] = btn.dataset.copaPenaltis.split('|');
+      abrirModalPenaltis(copa.id, faseKey, Number(idx));
+    });
+  });
+}
+function renderFaseHTML(copa, faseKey){
+  const confrontos = copa.fases[faseKey];
+  const completa = faseCompleta(copa, faseKey);
+  const ehFaseAtual = copa.faseAtual===faseKey;
+  const confrontosHTML = confrontos.map((c,idx)=>renderConfrontoHTML(faseKey, c, idx)).join('');
+  let avancarBtn = '';
+  if(completa && ehFaseAtual){
+    avancarBtn = faseKey==='final'
+      ? `<button class="btn btn-grass btn-block" data-copa-avancar="final" style="margin-top:6px">🏆 Encerrar Copa</button>`
+      : `<button class="btn btn-grass btn-block" data-copa-avancar="${faseKey}" style="margin-top:6px">Avançar para ${FASES_LABEL[FASES_ORDEM[FASES_ORDEM.indexOf(faseKey)+1]]} →</button>`;
+  }
+  return `
+    <div class="section-title" style="margin-top:18px"><h2>${FASES_LABEL[faseKey]}</h2></div>
+    <div class="copa-confrontos">${confrontosHTML}</div>
+    ${avancarBtn}`;
+}
+function renderConfrontoHTML(faseKey, c, idx){
+  const timeA = timeById(c.timeAId), timeB = timeById(c.timeBId);
+  const { golsA, golsB, temIda, temVolta } = agregadoConfronto(c);
+  const vencido = c.vencedorParticipanteId!=null;
+  const empatePendente = temIda && temVolta && golsA===golsB && !vencido;
+  const idaM = c.idaPartidaId!=null ? STATE.partidas.find(m=>m.id===c.idaPartidaId) : null;
+  const voltaM = c.voltaPartidaId!=null ? STATE.partidas.find(m=>m.id===c.voltaPartidaId) : null;
+  const pernaHTML = (perna, m)=>{
+    if(!m) return `<button class="btn btn-ghost copa-leg-btn" data-copa-import="${faseKey}|${idx}|${perna}">📸 ${perna==='ida'?'Ida':'Volta'}</button>`;
+    const idxA = m.times[0]===c.timeAId ? 0 : 1;
+    return `<button class="copa-leg-score" data-copa-editleg="${faseKey}|${idx}|${perna}">${m.placar[idxA]} - ${m.placar[1-idxA]}<small>${perna==='ida'?'Ida':'Volta'}</small></button>`;
+  };
+  const crestHTML = (t)=> t&&t.escudo ? `<img class="copa-shield" src="${t.escudo}" alt="${esc(t.nome||'')}">` : `<div class="copa-shield copa-shield-ph">🛡️</div>`;
+  return `
+  <div class="copa-card ${vencido?'decidido':''}">
+    <div class="copa-card-teams">
+      <div class="copa-card-team ${c.vencedorParticipanteId===c.participanteAId?'venceu':''}">
+        ${crestHTML(timeA)}
+        <div class="copa-card-team-nome">${esc(timeA?timeA.nome:'?')}</div>
+        <div class="copa-card-team-part">${esc(participanteNome(c.participanteAId))}</div>
+      </div>
+      <div class="copa-card-vs">
+        <div class="copa-agg">${(temIda||temVolta)? `${golsA} x ${golsB}` : 'vs'}</div>
+        ${(temIda&&temVolta)? `<div class="copa-agg-lbl">Agregado</div>`:''}
+      </div>
+      <div class="copa-card-team ${c.vencedorParticipanteId===c.participanteBId?'venceu':''}">
+        ${crestHTML(timeB)}
+        <div class="copa-card-team-nome">${esc(timeB?timeB.nome:'?')}</div>
+        <div class="copa-card-team-part">${esc(participanteNome(c.participanteBId))}</div>
+      </div>
+    </div>
+    <div class="copa-card-legs">${pernaHTML('ida', idaM)}${pernaHTML('volta', voltaM)}</div>
+    ${empatePendente? `<div class="copa-penaltis-box"><span>⚽ Empate no agregado — decide nos pênaltis</span><button class="btn btn-primary" style="font-size:12px; padding:8px 12px" data-copa-penaltis="${faseKey}|${idx}">Registrar Pênaltis</button></div>` : ''}
+    ${c.penaltis? `<div class="copa-penaltis-resultado">Pênaltis: ${c.penaltis.a} x ${c.penaltis.b}</div>` : ''}
+    ${vencido? `<div class="copa-vencedor-tag">✓ ${esc(participanteNome(c.vencedorParticipanteId))} classificado(a)</div>` : ''}
+  </div>`;
+}
+function renderCampeaoCopaHTML(copa){
+  const time = timeById(copa.campeaoTimeId);
+  const crest = time && time.escudo
+    ? `<img class="leader-crest" src="${time.escudo}" style="width:74px;height:74px">`
+    : `<div class="leader-crest leader-crest-placeholder" style="width:74px;height:74px">🛡️</div>`;
+  return `
+  <div class="leader-card">
+    <div class="leader-top">
+      <div class="leader-crest-wrap" style="width:74px;height:74px">
+        <div class="leader-crest-glow"></div>${crest}
+      </div>
+      <div class="leader-info">
+        <div class="leader-eyebrow">🏆 Campeão da Copa</div>
+        <div class="leader-name">${esc(participanteNome(copa.campeaoParticipanteId))}</div>
+        ${time? `<div class="leader-team-name">${esc(time.nome)}</div>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---- criação da copa ---- */
+function abrirModalCriarCopa(){
+  openModal(`
+    <div class="modal-head"><h3>Criar Copa</h3><button class="close-x" data-close>✕</button></div>
+    <div class="field"><label>Nome da Copa</label><input type="text" id="copaNomeInput" placeholder="Ex: Copa O Dias 2026"></div>
+    <div class="field">
+      <label>Fase inicial</label>
+      <select id="copaFaseInicial">
+        <option value="oitavas">Oitavas de Final (16 jogadores)</option>
+        <option value="quartas">Quartas de Final (8 jogadores)</option>
+        <option value="semi">Semifinal (4 jogadores)</option>
+        <option value="final">Final (2 jogadores)</option>
+      </select>
+    </div>
+    <div class="pill" style="margin-bottom:8px">Os confrontos são montados na ordem que você adicionar (1º x 2º, 3º x 4º...). Ida e volta; empate no agregado vai pra pênaltis.</div>
+    <div style="display:flex; gap:10px; margin-top:10px">
+      <button class="btn btn-block" data-close>✕ Cancelar</button>
+      <button class="btn btn-primary btn-block" id="btnCopaProximo">Avançar →</button>
+    </div>
+  `);
+  document.getElementById('btnCopaProximo').onclick = ()=>{
+    const nome = document.getElementById('copaNomeInput').value.trim();
+    const fase = document.getElementById('copaFaseInicial').value;
+    if(!nome){ showToast('Dê um nome pra copa.'); return; }
+    abrirModalMontarChave(nome, fase);
+  };
+}
+function teamOptionsGenerico(selectedId){
+  return `<option value="">Selecionar time…</option>` + STATE.times.map(t=>`<option value="${t.id}" ${selectedId===t.id?'selected':''}>${esc(t.nome)}</option>`).join('') + `<option value="__new">+ Novo time…</option>`;
+}
+function abrirModalMontarChave(nome, fase){
+  const n = FASES_TAMANHO[fase]*2;
+  const slotsHTML = Array.from({length:n}, (_,i)=>`
+    <div class="copa-slot">
+      <div class="copa-slot-num">${i+1}</div>
+      <div style="flex:1">
+        <select id="copaSlotPart${i}" class="copa-slot-select">${buildPartOptionsHTML(null, new Set())}</select>
+        <select id="copaSlotTime${i}" class="copa-slot-select" style="margin-top:6px">${teamOptionsGenerico(null)}</select>
+      </div>
+    </div>`).join('');
+
+  openModal(`
+    <div class="modal-head"><h3>Montar Chave</h3><button class="close-x" data-close>✕</button></div>
+    <div class="pill" style="margin-bottom:10px">${FASES_LABEL[fase]} · ${n} jogadores → ${n/2} confronto(s): 1ºx2º, 3ºx4º...</div>
+    <div id="copaSlotsWrap">${slotsHTML}</div>
+    <div style="display:flex; gap:10px; margin-top:16px">
+      <button class="btn btn-block" data-close>✕ Cancelar</button>
+      <button class="btn btn-primary btn-block" id="btnCopaCriar">✓ Criar Copa</button>
+    </div>
+  `, {wide:true});
+
+  for(let i=0;i<n;i++){
+    bindSelectNewOption('copaSlotPart'+i, async(val)=>{ if(val==='__new') await promptNewParticipantInline('copaSlotPart'+i); });
+    bindSelectNewOption('copaSlotTime'+i, async(val)=>{ if(val==='__new') await promptNewTeamInline('copaSlotTime'+i); });
+  }
+  document.getElementById('btnCopaCriar').onclick = async ()=>{
+    const slots = [];
+    for(let i=0;i<n;i++){
+      const p = document.getElementById('copaSlotPart'+i).value;
+      const t = document.getElementById('copaSlotTime'+i).value;
+      if(!p || p==='__new' || !t || t==='__new'){ showToast(`Preencha participante e time do jogador ${i+1}.`); return; }
+      slots.push({ participanteId:Number(p), timeId:Number(t) });
+    }
+    await criarCopa(nome, fase, slots);
+    closeModal();
+    showToast('Copa criada!');
+    renderCopa();
+  };
+}
+
+/* ---- pênaltis ---- */
+function abrirModalPenaltis(copaId, faseKey, confrontoIdx){
+  const copa = STATE.copas.find(c=>c.id===copaId);
+  const c = copa.fases[faseKey][confrontoIdx];
+  const timeA = timeById(c.timeAId), timeB = timeById(c.timeBId);
+  openModal(`
+    <div class="modal-head"><h3>Pênaltis</h3><button class="close-x" data-close>✕</button></div>
+    <div class="pill" style="margin-bottom:10px">Empate no agregado — informe o placar da disputa de pênaltis</div>
+    <div class="grid2">
+      <div class="field"><label>${esc(timeA?timeA.nome:'Time A')}</label><input type="number" min="0" id="penA" value="0"></div>
+      <div class="field"><label>${esc(timeB?timeB.nome:'Time B')}</label><input type="number" min="0" id="penB" value="0"></div>
+    </div>
+    <div style="display:flex; gap:10px; margin-top:16px">
+      <button class="btn btn-block" data-close>✕ Cancelar</button>
+      <button class="btn btn-primary btn-block" id="btnConfirmPenaltis">✓ Confirmar</button>
+    </div>
+  `);
+  document.getElementById('btnConfirmPenaltis').onclick = async ()=>{
+    const a = Number(document.getElementById('penA').value)||0;
+    const b = Number(document.getElementById('penB').value)||0;
+    if(a===b){ showToast('Pênaltis não podem terminar empatados.'); return; }
+    closeModal();
+    await registrarPenaltis(copaId, faseKey, confrontoIdx, a, b);
+  };
+}
+
+/* ---- importar print de um jogo da copa (reaproveita o mesmo pipeline de OCR) ---- */
+let copaImportPendingCtx = null;
+function abrirImportCopa(copaId, faseKey, confrontoIdx, perna){
+  const copa = STATE.copas.find(c=>c.id===copaId);
+  const confronto = copa.fases[faseKey][confrontoIdx];
+  copaImportPendingCtx = {
+    copaId, faseKey, confrontoIdx, perna, copaNome:copa.nome,
+    timeAId:confronto.timeAId, timeBId:confronto.timeBId,
+    participanteAId:confronto.participanteAId, participanteBId:confronto.participanteBId
+  };
+  document.getElementById('fileInputCopa').click();
+}
+function editarJogoCopa(copaId, faseKey, confrontoIdx, perna){
+  const copa = STATE.copas.find(c=>c.id===copaId);
+  const confronto = copa.fases[faseKey][confrontoIdx];
+  const partidaId = perna==='ida' ? confronto.idaPartidaId : confronto.voltaPartidaId;
+  if(partidaId==null) return;
+  const copaCtx = {
+    copaId, faseKey, confrontoIdx, perna, copaNome:copa.nome,
+    timeAId:confronto.timeAId, timeBId:confronto.timeBId,
+    participanteAId:confronto.participanteAId, participanteBId:confronto.participanteBId
+  };
+  openMatchForm(partidaId, null, {copaContexto:copaCtx});
+}
+function inverterStats(stats){
+  const out = {};
+  for(const k in stats) out[k] = [stats[k][1], stats[k][0]];
+  return out;
+}
+async function runImportFlowCopa(file, copaCtx){
+  openModal(`
+    <div class="modal-head"><h3>Processando Print</h3></div>
+    <div style="text-align:center; padding:10px 0 4px">
+      <div style="font-size:34px">📸</div>
+      <div class="ocr-progress">
+        <div class="ocr-bar"><div class="ocr-bar-fill" id="ocrFill"></div></div>
+        <div class="ocr-status" id="ocrStatus">Preparando imagem…</div>
+      </div>
+    </div>
+  `, {closable:false});
+
+  try{
+    const compressed = await fileToCompressedDataURL(file, 1000, 0.75);
+    const original = await fileToDataURL(file);
+    const imagemOCR = await prepararImagemParaOCR(original, 1400);
+    document.getElementById('ocrStatus').textContent = 'Lendo imagem (OCR)…';
+    let text = '';
+    try{
+      text = await rodarOCR(imagemOCR, (m)=>{
+        if(m.status && m.progress!=null){
+          document.getElementById('ocrFill').style.width = Math.round(m.progress*100)+'%';
+          document.getElementById('ocrStatus').textContent = traduzStatusOCR(m.status)+' '+Math.round(m.progress*100)+'%';
+        }
+      });
+    }catch(err){ showToast('OCR indisponível — preencha manualmente.'); }
+
+    const extraido = text ? extrairDadosDoPrint(text) : {time1Nome:null,time2Nome:null,placar1:null,placar2:null,stats:{}};
+    const escudos = await extrairEscudosDoPrint(compressed);
+    const timeA = timeById(copaCtx.timeAId), timeB = timeById(copaCtx.timeBId);
+
+    // como os times do confronto já são conhecidos (fixados pela chave), usa o nome detectado
+    // só para descobrir a ORIENTAÇÃO do print (às vezes o mandante muda de lado entre ida e volta)
+    let placar1 = extraido.placar1 ?? 0, placar2 = extraido.placar2 ?? 0;
+    let stats = extraido.stats || {};
+    let escudoA = escudos.escudo1, escudoB = escudos.escudo2;
+    if(extraido.time1Nome){
+      const scoreParaA = scoreNomeContraTime(extraido.time1Nome, timeA);
+      const scoreParaB = scoreNomeContraTime(extraido.time1Nome, timeB);
+      if(scoreParaB > scoreParaA){
+        [placar1, placar2] = [placar2, placar1];
+        stats = inverterStats(stats);
+        [escudoA, escudoB] = [escudoB, escudoA];
+      }
+    }
+    if(timeA && !timeA.escudo && escudoA) await atualizarEscudoTime(timeA.id, escudoA);
+    if(timeB && !timeB.escudo && escudoB) await atualizarEscudoTime(timeB.id, escudoB);
+    await reloadState();
+
+    formDraft = blankDraft();
+    formDraft.imagemOriginal = compressed;
+    formDraft.time1Id = copaCtx.timeAId;
+    formDraft.time2Id = copaCtx.timeBId;
+    formDraft.participante1Id = copaCtx.participanteAId;
+    formDraft.participante2Id = copaCtx.participanteBId;
+    formDraft.placar1 = placar1;
+    formDraft.placar2 = placar2;
+    formDraft.stats = stats;
+    formDraft.textoOCRBruto = text;
+
+    openMatchForm(null, formDraft, {fromOCR:true, copaContexto:copaCtx});
+  }catch(err){
+    closeModal();
+    showToast('Não foi possível processar o print.');
+  }
+}
+document.getElementById('fileInputCopa').addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  e.target.value = '';
+  if(!file || !copaImportPendingCtx) return;
+  const ctx = copaImportPendingCtx; copaImportPendingCtx = null;
+  await runImportFlowCopa(file, ctx);
+});
+
+/* =========================================================================
+   UI — CONFIGURAÇÕES
+========================================================================= */
+function renderConfig(){
+  renderParticipantsConfig();
+  renderTeamsConfig();
+  renderRoundsConfig();
+  document.getElementById('cfgWin').value = STATE.settings.pontosVitoria;
+  document.getElementById('cfgDraw').value = STATE.settings.pontosEmpate;
+}
+function renderParticipantsConfig(){
+  renderTeamChecks('newParticipantTeamsChecks', []);
+  const wrap = document.getElementById('participantsList');
+  if(!STATE.participantes.length){ wrap.innerHTML = `<div class="empty">Nenhum participante cadastrado.</div>`; return; }
+  wrap.innerHTML = STATE.participantes.map(p=>{
+    const jogos = STATE.partidas.filter(m=>m.participantes.includes(p.id)).length;
+    const timesChips = (p.timesIds||[]).map(tid=>{
+      const t = timeById(tid);
+      return t ? `<span class="chip-team">🛡️ ${esc(t.nome)}</span>` : '';
+    }).join('');
+    const teamLine = timesChips
+      ? `<div>${timesChips}</div>`
+      : `<button class="chip-team chip-link" data-linkteam="${p.id}" type="button">⚠️ Sem time vinculado — toque para vincular</button>`;
+    return `<div class="list-row" style="align-items:flex-start">
+      <div class="info"><div class="t">${esc(p.nome)}</div><div class="s">${jogos} partida(s)</div>${teamLine}</div>
+      <div class="act"><button class="tiny-btn" data-editpart="${p.id}">✏️</button><button class="tiny-btn" data-delpart="${p.id}">🗑️</button></div>
+    </div>`;
+  }).join('');
+  wrap.querySelectorAll('[data-delpart]').forEach(b=> b.onclick=()=>removerParticipante(Number(b.dataset.delpart)));
+  wrap.querySelectorAll('[data-editpart]').forEach(b=> b.onclick=()=>openEditParticipantModal(Number(b.dataset.editpart)));
+  wrap.querySelectorAll('[data-linkteam]').forEach(b=> b.onclick=()=>openEditParticipantModal(Number(b.dataset.linkteam)));
+}
+// renderTeamChecks: desenha os chips de seleção de times num container, com os selecionados marcados
+function renderTeamChecks(containerId, selectedIds){
+  const el = document.getElementById(containerId);
+  if(!el) return;
+  if(!STATE.times.length){ el.innerHTML = `<span style="font-size:12px; color:var(--text-mute)">Cadastre times para poder vinculá-los.</span>`; return; }
+  const sel = new Set((selectedIds||[]).map(Number));
+  el.innerHTML = STATE.times.map(t=>`
+    <label class="teamcheck ${sel.has(t.id)?'checked':''}">
+      <input type="checkbox" value="${t.id}" ${sel.has(t.id)?'checked':''}>
+      ${t.escudo? `<img class="mini-shield" src="${t.escudo}">` : '🛡️'} ${esc(t.nome)}
+    </label>
+  `).join('');
+  el.querySelectorAll('.teamcheck').forEach(lbl=>{
+    lbl.querySelector('input').addEventListener('change', (e)=> lbl.classList.toggle('checked', e.target.checked));
+  });
+}
+function getCheckedTeamIds(containerId){
+  return [...document.querySelectorAll('#'+containerId+' input:checked')].map(i=>Number(i.value));
+}
+document.getElementById('btnAddParticipant').addEventListener('click', async ()=>{
+  const input = document.getElementById('newParticipantName');
+  if(!input.value.trim()){ showToast('Informe o nome do participante.'); return; }
+  const timesIds = getCheckedTeamIds('newParticipantTeamsChecks');
+  await adicionarParticipante(input.value, timesIds);
+  input.value='';
+  renderParticipantsConfig();
+  showToast('Participante adicionado.');
+});
+function openEditParticipantModal(id){
+  const p = STATE.participantes.find(x=>x.id===id);
+  if(!p) return;
+  openModal(`
+    <div class="modal-head"><h3>Editar Participante</h3><button class="close-x" data-close>✕</button></div>
+    <div class="field"><label>Nome</label><input type="text" id="editPartName" value="${esc(p.nome)}"></div>
+    <div class="field"><label>Times que costuma usar</label><div class="teamcheck-wrap" id="editPartTeamsChecks"></div></div>
+    <div style="display:flex; gap:10px; margin-top:16px">
+      <button class="btn btn-block" data-close>Cancelar</button>
+      <button class="btn btn-primary btn-block" id="saveEditPartBtn">Salvar</button>
+    </div>
+  `);
+  renderTeamChecks('editPartTeamsChecks', p.timesIds||[]);
+  document.getElementById('saveEditPartBtn').onclick = async ()=>{
+    const nome = document.getElementById('editPartName').value.trim();
+    if(!nome){ showToast('Informe o nome.'); return; }
+    const timesIds = getCheckedTeamIds('editPartTeamsChecks');
+    await editarParticipante(id, {nome, timesIds});
+    closeModal();
+    renderParticipantsConfig();
+    showToast('Participante atualizado.');
+  };
+}
+
+let newTeamShieldData = null;
+function bindNewTeamShieldInput(){
+  const input = document.getElementById('newTeamShieldInput');
+  if(!input) return;
+  input.addEventListener('change', async (e)=>{
+    const file = e.target.files[0]; if(!file) return;
+    newTeamShieldData = await fileToCompressedDataURL(file, 180, 0.85);
+    document.getElementById('newTeamShieldLabel').innerHTML = `<img src="${newTeamShieldData}" style="width:100%; height:100%; object-fit:cover"><input type="file" accept="image/*" class="file-hidden" id="newTeamShieldInput">`;
+    bindNewTeamShieldInput();
+  });
+}
+bindNewTeamShieldInput();
+function renderTeamsConfig(){
+  const wrap = document.getElementById('teamsList');
+  if(!STATE.times.length){ wrap.innerHTML = `<div class="empty">Nenhum time cadastrado.</div>`; return; }
+  wrap.innerHTML = STATE.times.map(t=>{
+    const jogos = STATE.partidas.filter(m=>m.times.includes(t.id)).length;
+    return `<div class="list-row">
+      ${shieldHTML(t.id)}
+      <div class="info"><div class="t">${esc(t.nome)}</div><div class="s">${t.nomeAlternativo? esc(t.nomeAlternativo)+' · ':''}${jogos} partida(s)</div></div>
+      <div class="act"><button class="tiny-btn" data-delteam="${t.id}">🗑️</button></div>
+    </div>`;
+  }).join('');
+  wrap.querySelectorAll('[data-delteam]').forEach(b=> b.onclick=()=>removerTime(Number(b.dataset.delteam)));
+}
+document.getElementById('btnAddTeam').addEventListener('click', async ()=>{
+  const nome = document.getElementById('newTeamName').value;
+  const alt = document.getElementById('newTeamAlt').value;
+  if(!nome.trim()){ showToast('Informe o nome do time.'); return; }
+  await adicionarTime(nome, alt, newTeamShieldData);
+  document.getElementById('newTeamName').value=''; document.getElementById('newTeamAlt').value='';
+  newTeamShieldData = null;
+  document.getElementById('newTeamShieldLabel').innerHTML = `🛡️<input type="file" accept="image/*" class="file-hidden" id="newTeamShieldInput">`;
+  bindNewTeamShieldInput();
+  renderTeamsConfig();
+  renderTeamChecks('newParticipantTeamsChecks', []);
+  showToast('Time cadastrado.');
+});
+function renderRoundsConfig(){
+  const wrap = document.getElementById('roundsList');
+  if(!STATE.rodadas.length){ wrap.innerHTML = `<div class="empty">Nenhuma rodada criada.</div>`; return; }
+  wrap.innerHTML = STATE.rodadas.slice().reverse().map(r=>{
+    const jogos = STATE.partidas.filter(m=>m.rodadaId===r.id).length;
+    return `<div class="list-row"><div class="info"><div class="t">${esc(r.nome)}</div><div class="s">${jogos} partida(s) · ${esc(fmtDate(r.dataCriacao))}</div></div></div>`;
+  }).join('');
+}
+document.getElementById('btnNewRound').addEventListener('click', async ()=>{
+  await criarRodada(null);
+  renderRoundsConfig(); renderRoundFilter();
+  showToast('Nova rodada criada.');
+});
+document.getElementById('btnSaveCfg').addEventListener('click', async ()=>{
+  const pontosVitoria = Number(document.getElementById('cfgWin').value)||3;
+  const pontosEmpate = Number(document.getElementById('cfgDraw').value)||1;
+  await dbPut('settings', {key:'pontuacao', value:{pontosVitoria, pontosEmpate}});
+  await reloadState();
+  showToast('Configurações salvas.');
+  renderLobby();
+});
+document.getElementById('btnExport').addEventListener('click', async ()=>{
+  const data = { participantes:STATE.participantes, times:STATE.times, rodadas:STATE.rodadas, partidas:STATE.partidas, copas:STATE.copas, settings:STATE.settings, exportedAt:new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='odias-efootball-backup.json'; a.click();
+  URL.revokeObjectURL(url);
+});
+document.getElementById('importBackupInput').addEventListener('change', async (e)=>{
+  const file = e.target.files[0]; e.target.value='';
+  if(!file) return;
+  try{
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if(!confirm('Isso substituirá todos os dados atuais pelo backup selecionado. Continuar?')) return;
+    await dbClear('copas'); for(const c of data.copas||[]) await dbPut('copas', c);
+    await dbClear('participantes'); await dbClear('times'); await dbClear('rodadas'); await dbClear('partidas'); await dbClear('settings');
+    for(const p of data.participantes||[]) await dbPut('participantes', p);
+    for(const t of data.times||[]) await dbPut('times', t);
+    for(const r of data.rodadas||[]) await dbPut('rodadas', r);
+    for(const m of data.partidas||[]) await dbPut('partidas', m);
+    if(data.settings) await dbPut('settings', {key:'pontuacao', value:data.settings});
+    await reloadState();
+    showToast('Backup importado com sucesso.');
+    switchView('lobby');
+  }catch(err){ showToast('Arquivo de backup inválido.'); }
+});
+document.getElementById('btnReset').addEventListener('click', ()=>{
+  openModal(`
+    <div class="modal-head"><h3>Apagar Tudo</h3><button class="close-x" data-close>✕</button></div>
+    <p style="color:var(--text-dim); font-size:14px">Isso apagará permanentemente todos os participantes, times, rodadas e partidas deste dispositivo.</p>
+    <div style="display:flex; gap:10px; margin-top:16px">
+      <button class="btn btn-block" data-close>Cancelar</button>
+      <button class="btn btn-danger btn-block" id="confirmResetBtn">Apagar tudo</button>
+    </div>
+  `);
+  document.getElementById('confirmResetBtn').onclick = async ()=>{
+    await dbClear('participantes'); await dbClear('times'); await dbClear('rodadas'); await dbClear('partidas'); await dbClear('settings'); await dbClear('copas');
+    await reloadState();
+    closeModal();
+    showToast('Todos os dados foram apagados.');
+    switchView('lobby');
+  };
+});
+
+/* ---------------- PUBLICAÇÃO (dados.json) ---------------- */
+const PUB_KEY = 'odias_efootball_publicadoEm';
+const STORES = ['participantes','times','rodadas','partidas','copas'];
+function lerMarca(){ try{ return localStorage.getItem(PUB_KEY)||''; }catch(e){ return ''; } }
+function gravarMarca(v){ try{ localStorage.setItem(PUB_KEY, v); }catch(e){} }
+
+document.getElementById('btnPublish').addEventListener('click', async ()=>{
+  await reloadState();
+  const data = { publicadoEm:new Date().toISOString(), settings:STATE.settings };
+  STORES.forEach(k=> data[k]=STATE[k]);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
+  const a = document.createElement('a'); a.href=url; a.download='dados.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+  gravarMarca(data.publicadoEm);
+  showToast('dados.json baixado. Envie ao GitHub.');
+});
+
+async function sincronizarPublicados(){
+  try{
+    const r = await fetch('dados.json?t='+Date.now(), {cache:'no-store'});
+    if(!r.ok) return false;
+    const data = await r.json();
+    if(!data.publicadoEm || data.publicadoEm <= lerMarca() || !STORES.every(k=>Array.isArray(data[k]))) return false;
+    const temDados = STORES.some(k=>STATE[k].length);
+    if(temDados && !confirm('Há dados publicados mais recentes. Substituir os dados deste aparelho?')) return false;
+    // uma única transação: se falhar, os dados locais são mantidos
+    await new Promise((res,rej)=>{
+      const t = dbInstance.transaction([...STORES,'settings'], 'readwrite');
+      t.oncomplete = res; t.onabort = t.onerror = ()=>rej(t.error);
+      STORES.forEach(k=>{ const o=t.objectStore(k); o.clear(); data[k].forEach(x=>o.put(x)); });
+      if(data.settings) t.objectStore('settings').put({key:'pontuacao', value:data.settings});
+    });
+    gravarMarca(data.publicadoEm);
+    await reloadState();
+    return true;
+  }catch(e){ return false; }
+}
+
+/* =========================================================================
+   MODAL GENÉRICO
+========================================================================= */
+function openModal(html, opts={}){
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `<div class="modal" style="${opts.wide?'max-width:680px':''}">${html}</div>`;
+  root.classList.add('show');
+  if(opts.closable!==false){
+    root.querySelectorAll('[data-close]').forEach(el=> el.addEventListener('click', closeModal));
+    root.onclick = (e)=>{ if(e.target===root) closeModal(); };
+  } else {
+    root.onclick = null;
+  }
+}
+function closeModal(){
+  const root = document.getElementById('modalRoot');
+  root.classList.remove('show');
+  setTimeout(()=>{
+    // só limpa se nenhum modal novo foi aberto nesse meio-tempo
+    // (evita apagar um modal que acabou de ser reaberto por outra chamada)
+    if(!root.classList.contains('show')) root.innerHTML='';
+  }, 200);
+}
+
+/* =========================================================================
+   BOOT
+========================================================================= */
+document.getElementById('btnRefresh').addEventListener('click', async ()=>{
+  await reloadState();
+  await sincronizarPublicados();
+  await backfillEscudosDeTimes();
+  switchView(currentView);
+  showToast('Atualizado.');
+});
+
+async function boot(){
+  renderNav();
+  await openDB();
+  await reloadState();
+  await sincronizarPublicados();
+  await backfillEscudosDeTimes();
+  document.querySelectorAll('.nav-item').forEach(btn=> btn.addEventListener('click', ()=> switchView(btn.dataset.view)));
+  switchView('lobby');
+}
+boot();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
