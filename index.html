@@ -449,6 +449,11 @@ summary{padding:12px;font-weight:700;cursor:pointer}
 body.leitura .edit,body.leitura [data-pr]{display:none!important}
 .nivel{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}.nivel b{width:100%}.nivel select{background:var(--panel-hi);color:#fff;border-radius:8px;padding:6px}.nivel input{width:100%;background:var(--bg);color:#fff;border:2px solid var(--panel-line);border-radius:8px;padding:8px}
 .brand .logo{border-radius:18px;background:#000;box-shadow:0 0 14px #0090ff99}
+.ct tr td,.ct tr th{padding-left:2px;padding-right:2px}
+.ct .eq small{overflow-wrap:anywhere}
+.ct .eq{display:flex;align-items:center;gap:6px}
+.ct .crest{width:28px;height:28px;flex:none;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:8px;font-size:16px}
+.ct .crest img{width:24px;height:24px;object-fit:contain}
 </style>
 </head>
 <body>
@@ -3094,6 +3099,7 @@ function modalNivel(id){
   document.getElementById('nOk').onclick=async()=>{ await dbPut('times',{...x,forca:lerForca(document.getElementById('mNivel'))}); await reloadState(); closeModal(); renderTeamsConfig(); showToast('Nível salvo.'); };
 }
 
+function celEquipe(t,n){ const x=info(t,n); return `<div class="eq"><span class="crest">${x.time?.escudo?img(x.time.escudo,''):'🛡️'}</span><span>${esc(n)}<small>(${esc(x.pNome||'máquina')})</small></span></div>`; }
 function renderCamp(){
   marcarTemporadas();
   const el=document.getElementById('view-camp'), t=temp(), acoes=[];
@@ -3102,7 +3108,7 @@ function renderCamp(){
   const card=(m,ko,fim)=>{ if(m.b===null||m.a===null) return `<div class="card cj">${rotulo(t,m.a??m.b)} avança (folga)</div>`;
     const i=jg.push(m)-1, emp=ko&&m.g!==null&&m.g===m.h;
     return `<div class="card cj"><span>${rotulo(t,m.a)}</span><input type="number" min="0" inputmode="numeric" enterkeyhint="next" ${fim?'disabled':''} data-j="${i}" data-k="g" value="${m.g??''}"><b>x</b><input type="number" min="0" inputmode="numeric" enterkeyhint="done" ${fim?'disabled':''} data-j="${i}" data-k="h" value="${m.h??''}"><span>${rotulo(t,m.b)}</span>${emp?`<select data-j="${i}" data-k="v"><option value="">Vencedor nos pênaltis…</option>${[m.a,m.b].map(n=>`<option ${m.v===n?'selected':''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select>`:''}${fim?'':`<button class="btn btn-sm cjf" data-pr="${i}">📸 Ler print</button><button class="btn btn-sm cjf" data-sim="${i}" data-ko="${ko?1:0}">🎲 Gerar placar</button>`}${m.sim&&m.g!==null?'<small class="cjf">🎲 Placar gerado</small>':''}${m.s?`<details class="cjf"><summary>📊 Estatísticas</summary><table class="ct st">${linhasStats(m.s)}</table></details>`:''}</div>`; };
-  const classif=(nomes,R,zona,delta={})=>`<div class="card tbl"><table class="ct"><tr>${['#','Equipe','P','J','V','E','D','GP','GC','SG'].map(c=>`<th>${c}</th>`).join('')}</tr>${tabela(nomes,R).map((x,i)=>`<tr class="${zona?zona(i):''}"><td>${i+1}º${seta(delta[x.n]||0)}</td><td>${rotulo(t,x.n)}</td><td><b>${x.p}</b></td>${[x.j,x.v,x.e,x.d,x.gp,x.gc,x.sg].map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  const classif=(nomes,R,zona,delta={})=>`<div class="card tbl"><table class="ct"><tr>${['#','Equipe','P','J','V','E','D','GP','GC','SG'].map(c=>`<th>${c}</th>`).join('')}</tr>${tabela(nomes,R).map((x,i)=>`<tr class="${zona?zona(i):''}"><td>${i+1}º${seta(delta[x.n]||0)}</td><td>${celEquipe(t,x.n)}</td><td><b>${x.p}</b></td>${[x.j,x.v,x.e,x.d,x.gp,x.gc,x.sg].map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</table></div>`;
   const titulo=x=>`<div class="section-title"><h2>${x}</h2></div>`;
   const campeao=n=>n?`<div class="card" style="text-align:center;font-size:20px">🏆 Campeão: ${rotulo(t,n)}</div>`:'';
   let h='';
