@@ -447,6 +447,7 @@ summary{padding:12px;font-weight:700;cursor:pointer}
 .fotoBox small{font-size:10px;color:var(--text-dim)}.fotoBox img{width:100%;height:100%;object-fit:contain}
 [data-foto].fotoBox img,#newParticipantFoto img{object-fit:cover}
 body.leitura .edit,body.leitura [data-pr]{display:none!important}
+.nivel{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}.nivel b{width:100%}.nivel select{background:var(--panel-hi);color:#fff;border-radius:8px;padding:6px}.nivel input{width:100%;background:var(--bg);color:#fff;border:2px solid var(--panel-line);border-radius:8px;padding:8px}
 </style>
 </head>
 <body>
@@ -553,6 +554,7 @@ body.leitura .edit,body.leitura [data-pr]{display:none!important}
           <input type="text" id="newTeamAlt" placeholder="Nome alternativo (opcional)" style="width:100%; padding:11px 12px; border-radius:10px; background:var(--bg-grad); border:1px solid var(--panel-line); color:var(--text); font-size:14px;">
         </div>
       </div>
+      <div id="newTeamForca"></div>
       <button class="btn btn-grass btn-block" style="margin-top:10px" id="btnAddTeam">+ Cadastrar Time</button>
       <div class="hr"></div>
       <div id="teamsList"></div>
@@ -2582,17 +2584,23 @@ function renderTeamsConfig(){
     const jogos = STATE.partidas.filter(m=>m.times.includes(t.id)).length;
     return `<div class="list-row">
       ${shieldHTML(t.id)}
-      <div class="info"><div class="t">${esc(t.nome)}</div><div class="s">${t.nomeAlternativo? esc(t.nomeAlternativo)+' · ':''}${jogos} partida(s)</div></div>
-      <div class="act"><button class="tiny-btn" data-delteam="${t.id}">🗑️</button></div>
+      <div class="info"><div class="t">${esc(t.nome)}</div><div class="s">${t.nomeAlternativo? esc(t.nomeAlternativo)+' · ':''}${jogos} partida(s)</div>${t.forca?`<div class="s">Ataque ${t.forca.a} · Defesa ${t.forca.d} · ${t.forca.e}${t.forca.obs?'<br>'+esc(t.forca.obs):''}</div>`:''}</div>
+      <div class="act"><button class="tiny-btn" data-nivel="${t.id}" aria-label="Editar nível">⚙️</button><button class="tiny-btn" data-delteam="${t.id}">🗑️</button></div>
     </div>`;
   }).join('');
+  wrap.querySelectorAll('[data-nivel]').forEach(b=> b.onclick=()=>modalNivel(Number(b.dataset.nivel)));
   wrap.querySelectorAll('[data-delteam]').forEach(b=> b.onclick=()=>removerTime(Number(b.dataset.delteam)));
 }
 document.getElementById('btnAddTeam').addEventListener('click', async ()=>{
   const nome = document.getElementById('newTeamName').value;
   const alt = document.getElementById('newTeamAlt').value;
   if(!nome.trim()){ showToast('Informe o nome do time.'); return; }
-  await adicionarTime(nome, alt, newTeamShieldData);
+  const timeNovo = await adicionarTime(nome, alt, newTeamShieldData);
+  const nivel = lerForca(document.getElementById('newTeamForca'));
+  await reloadState();
+  const cad = STATE.times.find(x=>x.id===timeNovo) || STATE.times.find(x=>nk(x.nome)===nk(nome));
+  if(cad){ await dbPut('times', {...cad, forca:nivel}); await reloadState(); }
+  limparForcaNova();
   document.getElementById('newTeamName').value=''; document.getElementById('newTeamAlt').value='';
   newTeamShieldData = null;
   document.getElementById('newTeamShieldLabel').innerHTML = `🛡️<input type="file" accept="image/*" class="file-hidden" id="newTeamShieldInput">`;
@@ -2940,7 +2948,7 @@ function confirmarJogo(m,r,inv,duvida){
     <button class="btn btn-primary btn-block" id="pOk">Confirmar</button>`);
   document.getElementById('pInv').onclick=()=>confirmarJogo(m,r,!inv,duvida);
   document.getElementById('pOk').onclick=async()=>{
-    m.g=g; m.h=h; m.v=null; m.s=stats; closeModal();
+    m.g=g; m.h=h; m.v=null; m.s=stats; delete m.sim; closeModal();
     const el=document.getElementById('view-camp'), y=window.scrollY, ab=[...el.querySelectorAll('details.rod')].map(d=>d.open);
     await salvarTemp();
     el.querySelectorAll('details.rod').forEach((d,i)=>d.open=ab[i]); window.scrollTo(0,y);
@@ -3046,6 +3054,45 @@ function renderEstat(){
   const sel=el.querySelector('#eSel'); if(sel) sel.onchange=()=>{campId=Number(sel.value);renderEstat();};
 }
 
+/* ---------------- GERADOR DE PLACARES ---------------- */
+const PLACARES=[[0,0,9],[1,1,12],[2,2,5],[1,0,10],[2,0,7],[3,0,3],[2,1,9],[3,1,4],[4,0,1]].flatMap(([g,h,w])=>g===h?[[g,h,w]]:[[g,h,w],[h,g,w]]);
+const ESTILOS=['Equilibrado','Ofensivo','Defensivo','Contra-ataque'];
+const forca=(t,n)=>({a:3,d:3,e:'Equilibrado',obs:'',...(t?.equipes.find(x=>x.n===n)?.f),...(info(t,n).time?.forca)});
+function sortearPlacar(t,m){
+  const A=forca(t,m.a), B=forca(t,m.b), vant=(A.a-B.d)-(B.a-A.d);
+  const est=x=>x.e==='Ofensivo'?.6:x.e==='Defensivo'?-.6:0, gols=(A.a+B.a-A.d-B.d)/2+est(A)+est(B);
+  const L=PLACARES.map(([g,h,w])=>{
+    let p=w*Math.exp(.15*gols*(g+h-2))*Math.exp(.25*vant*Math.sign(g-h));
+    const [v,adv]=g>h?[A,B]:[B,A];
+    if(g!==h && v.e==='Contra-ataque' && Math.abs(g-h)===1 && (adv.e==='Ofensivo'||adv.a>=4)) p*=1.5;
+    return [g,h,p];
+  });
+  let r=Math.random()*L.reduce((x,y)=>x+y[2],0);
+  return L.find(y=>(r-=y[2])<=0)||L[0];
+}
+function aplicarPlacar(t,m,mata){
+  [m.g,m.h]=sortearPlacar(t,m); m.sim=true; delete m.s;
+  m.v=mata&&m.g===m.h?(Math.random()<.5?m.a:m.b):null;
+}
+async function regravar(){
+  const el=document.getElementById('view-camp'), y=window.scrollY, ab=[...el.querySelectorAll('details.rod')].map(d=>d.open);
+  await salvarTemp();
+  el.querySelectorAll('details.rod').forEach((d,i)=>d.open=ab[i]); window.scrollTo(0,y);
+}
+function camposForca(f){
+  const sel=(c,v,ops)=>`<select data-f="${c}">${ops.map(o=>`<option ${o==v?'selected':''}>${o}</option>`).join('')}</select>`;
+  return `<div class="nivel"><label>Ataque ${sel('a',f.a,[1,2,3,4,5])}</label><label>Defesa ${sel('d',f.d,[1,2,3,4,5])}</label><label>Estilo ${sel('e',f.e,ESTILOS)}</label><input type="text" data-f="obs" placeholder="Observação (ex.: forte na defesa)" value="${esc(f.obs).replace(/"/g,'&quot;')}"></div>`;
+}
+function lerForca(el){ const v=c=>el.querySelector(`[data-f="${c}"]`).value; return {a:Number(v('a')),d:Number(v('d')),e:v('e'),obs:v('obs').trim()}; }
+const FORCA_PADRAO={a:3,d:3,e:'Equilibrado',obs:''};
+function limparForcaNova(){ document.getElementById('newTeamForca').innerHTML=camposForca(FORCA_PADRAO); }
+limparForcaNova();
+function modalNivel(id){
+  const x=timeById(id), t=temp(), n=t?.equipes.find(q=>nk(q.n)===nk(x.nome))?.n;
+  openModal(`<div class="modal-head"><h3>${esc(x.nome)}</h3><button class="close-x" data-close>✕</button></div><div id="mNivel">${camposForca(x.forca||(n?forca(t,n):FORCA_PADRAO))}</div><button class="btn btn-primary btn-block" id="nOk">Salvar</button>`);
+  document.getElementById('nOk').onclick=async()=>{ await dbPut('times',{...x,forca:lerForca(document.getElementById('mNivel'))}); await reloadState(); closeModal(); renderTeamsConfig(); showToast('Nível salvo.'); };
+}
+
 function renderCamp(){
   marcarTemporadas();
   const el=document.getElementById('view-camp'), t=temp(), acoes=[];
@@ -3053,7 +3100,7 @@ function renderCamp(){
   const jg=[];
   const card=(m,ko,fim)=>{ if(m.b===null||m.a===null) return `<div class="card cj">${rotulo(t,m.a??m.b)} avança (folga)</div>`;
     const i=jg.push(m)-1, emp=ko&&m.g!==null&&m.g===m.h;
-    return `<div class="card cj"><span>${rotulo(t,m.a)}</span><input type="number" min="0" inputmode="numeric" enterkeyhint="next" ${fim?'disabled':''} data-j="${i}" data-k="g" value="${m.g??''}"><b>x</b><input type="number" min="0" inputmode="numeric" enterkeyhint="done" ${fim?'disabled':''} data-j="${i}" data-k="h" value="${m.h??''}"><span>${rotulo(t,m.b)}</span>${emp?`<select data-j="${i}" data-k="v"><option value="">Vencedor nos pênaltis…</option>${[m.a,m.b].map(n=>`<option ${m.v===n?'selected':''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select>`:''}${fim?'':`<button class="btn btn-sm cjf" data-pr="${i}">📸 Ler print</button>`}${m.s?`<details class="cjf"><summary>📊 Estatísticas</summary><table class="ct st">${linhasStats(m.s)}</table></details>`:''}</div>`; };
+    return `<div class="card cj"><span>${rotulo(t,m.a)}</span><input type="number" min="0" inputmode="numeric" enterkeyhint="next" ${fim?'disabled':''} data-j="${i}" data-k="g" value="${m.g??''}"><b>x</b><input type="number" min="0" inputmode="numeric" enterkeyhint="done" ${fim?'disabled':''} data-j="${i}" data-k="h" value="${m.h??''}"><span>${rotulo(t,m.b)}</span>${emp?`<select data-j="${i}" data-k="v"><option value="">Vencedor nos pênaltis…</option>${[m.a,m.b].map(n=>`<option ${m.v===n?'selected':''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select>`:''}${fim?'':`<button class="btn btn-sm cjf" data-pr="${i}">📸 Ler print</button><button class="btn btn-sm cjf" data-sim="${i}" data-ko="${ko?1:0}">🎲 Gerar placar</button>`}${m.sim&&m.g!==null?'<small class="cjf">🎲 Placar gerado</small>':''}${m.s?`<details class="cjf"><summary>📊 Estatísticas</summary><table class="ct st">${linhasStats(m.s)}</table></details>`:''}</div>`; };
   const classif=(nomes,R,zona,delta={})=>`<div class="card tbl"><table class="ct"><tr>${['#','Equipe','P','J','V','E','D','GP','GC','SG'].map(c=>`<th>${c}</th>`).join('')}</tr>${tabela(nomes,R).map((x,i)=>`<tr class="${zona?zona(i):''}"><td>${i+1}º${seta(delta[x.n]||0)}</td><td>${rotulo(t,x.n)}</td><td><b>${x.p}</b></td>${[x.j,x.v,x.e,x.d,x.gp,x.gc,x.sg].map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</table></div>`;
   const titulo=x=>`<div class="section-title"><h2>${x}</h2></div>`;
   const campeao=n=>n?`<div class="card" style="text-align:center;font-size:20px">🏆 Campeão: ${rotulo(t,n)}</div>`:'';
@@ -3071,6 +3118,7 @@ function renderCamp(){
     };
     const gravar=async novo=>{ const o=ler(); if(!o) return;
       if(!novo && t && !confirm('Salvar e sortear de novo? Os resultados desta temporada serão apagados.')) return;
+      o.equipes.forEach(q=>{ const f=t?.equipes.find(y=>y.n===q.n)?.f; if(f) q.f=f; });
       const x={...o,id:(!novo&&t)?t.id:Date.now(),liga:sortear(o.equipes.map(e=>e.n),o.turnos),repesca:null,mundial:null,br:null,sc:null};
       STATE.temporadas=[...(STATE.temporadas||[]).filter(y=>y.id!==x.id),x]; campId=x.id; await salvarTemp(); switchView('liga'); };
     h=titulo('Temporada')+`<div class="card">${campo('cNome','Nome do campeonato',d.nome,'text')}${campo('cAno','Ano da temporada',d.ano)}
@@ -3100,7 +3148,7 @@ function renderCamp(){
       if(!t.repesca||t.repesca.a!==c[d]||t.repesca.b!==c[d+1]) t.repesca=jogo(c[d],c[d+1]);
       h+=titulo('Jogo único pela vaga no Mundial')+card(t.repesca,true); }
     else t.repesca=null;
-    h+=t.liga.map((r,i)=>`<details class="rod" ${r.some(m=>m.g===null)&&t.liga.slice(0,i).every(x=>x.every(m=>m.g!==null))?'open':''}><summary>Rodada ${i+1}</summary>${r.map(m=>card(m,false,t.fim)).join('')}</details>`).join('');
+    h+=t.liga.map((r,i)=>`<details class="rod" ${r.some(m=>m.g===null)&&t.liga.slice(0,i).every(x=>x.every(m=>m.g!==null))?'open':''}><summary>Rodada ${i+1}</summary>${!t.fim&&!bloqueado()&&r.some(m=>m.g===null||m.h===null)?`<button class="btn btn-block btn-grass" data-rod="${i}">🎲 Gerar placares da rodada</button>`:''}${r.map(m=>card(m,false,t.fim)).join('')}</details>`).join('');
   } else if(campAba==='mundial'||campAba==='br'){
     const mund=campAba==='mundial', c=t[campAba], nomeCopa=mund?'Copa do Mundo de Clubes':'Copa BR';
     const base=mund?vagasMundial(t):completa(t.liga)?tabela(t.equipes.map(e=>e.n),t.liga).slice(0,t.brN).map(x=>x.n):[];
@@ -3140,6 +3188,12 @@ function renderCamp(){
   el.querySelectorAll('[data-aba]').forEach(b=>b.onclick=()=>{campAba=b.dataset.aba;renderCamp();});
   el.querySelectorAll('[data-ac]').forEach(b=>b.onclick=()=>acoes[b.dataset.ac]());
   const sel=el.querySelector('#cSel'); if(sel) sel.onchange=()=>{campId=Number(sel.value);renderCamp();};
+  el.querySelectorAll('[data-sim]').forEach(b=>b.onclick=async()=>{ const m=jg[b.dataset.sim]; if(m.g!==null&&m.h!==null&&!confirm('Substituir o placar deste jogo?')) return; aplicarPlacar(t,m,b.dataset.ko==='1'); await regravar(); });
+  el.querySelectorAll('[data-rod]').forEach(b=>b.onclick=async()=>{
+    const l=t.liga[b.dataset.rod].filter(m=>m.g===null||m.h===null), com=l.filter(m=>info(t,m.a).pNome||info(t,m.b).pNome).length;
+    if(!confirm('Gerar '+l.length+' placar(es)?'+(com?' Inclui '+com+' jogo(s) com participantes.':''))) return;
+    l.forEach(m=>aplicarPlacar(t,m,false)); await regravar();
+  });
   el.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>importarJogo(jg[b.dataset.pr]));
   let sujo=false;
   const gravarTela=async()=>{
@@ -3150,7 +3204,7 @@ function renderCamp(){
   if(bloqueado()) el.querySelectorAll('[data-j]').forEach(i=>i.disabled=true);
   el.querySelectorAll('[data-j]').forEach(i=>{
     const m=jg[i.dataset.j], k=i.dataset.k, c=i.closest('.cj');
-    const ler=()=>{ const v=i.value===''?null:k==='v'?i.value:Math.max(0,parseInt(i.value)||0); if(v!==m[k]){ m[k]=v; if(k!=='v') m.v=null; sujo=true; } };
+    const ler=()=>{ const v=i.value===''?null:k==='v'?i.value:Math.max(0,parseInt(i.value)||0); if(v!==m[k]){ m[k]=v; delete m.sim; if(k!=='v') m.v=null; sujo=true; } };
     if(k==='v'){ i.onchange=()=>{ ler(); gravarTela(); }; return; }
     /* guarda sem redesenhar; a tela só atualiza ao sair do jogo */
     i.oninput=()=>{ ler(); dbPut('settings',{key:'temporadas',value:STATE.temporadas}); };
