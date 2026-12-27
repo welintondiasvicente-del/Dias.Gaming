@@ -429,6 +429,24 @@ summary{padding:12px;font-weight:700;cursor:pointer}
 .ct.st tr td:nth-child(2),.ct.st tr th:nth-child(2){text-align:center}
 .ct.st tr td{font-weight:600}
 .cj input:disabled{opacity:.75;border-color:var(--panel-line)}
+.mini{width:18px;height:18px;object-fit:contain;vertical-align:middle;margin-right:4px}
+.dest{margin:8px 0;text-align:center}.dest>div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:8px}.dest span{display:flex;flex-direction:column;align-items:center;min-width:80px;font-size:13px}
+.dest .escudo,.nomes .escudo{width:44px;height:44px;object-fit:contain}
+.nomes{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}.nomes b{display:flex;flex-direction:column;align-items:center}.est .nomes small{color:var(--text-dim);text-transform:none;font-size:13px}
+.avatar{width:46px;height:46px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;background:var(--panel-hi)}
+.linha{display:flex;align-items:center;gap:10px;margin:8px 0}.linha b{flex:1}.linha small{display:block;font-weight:400;color:var(--text-dim)}
+.previa{max-width:140px;max-height:140px;display:block;margin:0 auto 8px}
+#festa{overflow-y:auto;background:#05070c}#festa .palco{margin:auto}
+#festa .comp{font-weight:800;color:#00d4ff;text-transform:uppercase}
+#festa img.trofeu{width:170px;height:170px;object-fit:contain;filter:drop-shadow(0 0 28px #ffd23f);animation:flutua 2s ease-in-out infinite}
+#festa .dupla{display:flex;gap:18px;align-items:center}
+#festa img.escudo{width:104px;height:104px;animation:surge .8s .35s both}
+#festa img.foto{width:112px;height:112px;border-radius:50%;object-fit:cover;border:4px solid #ffd23f;box-shadow:0 0 30px #ff2bd6;animation:surge .8s .6s both}
+#festa .quem{font-size:20px;color:#ffd23f;font-weight:800}
+.fotoBox{width:64px;height:64px;flex:none;border:2px dashed var(--panel-line);border-radius:14px;background:var(--bg);color:#fff;font-size:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:0}
+.fotoBox small{font-size:10px;color:var(--text-dim)}.fotoBox img{width:100%;height:100%;object-fit:contain}
+[data-foto].fotoBox img,#newParticipantFoto img{object-fit:cover}
+body.leitura .edit,body.leitura [data-pr]{display:none!important}
 </style>
 </head>
 <body>
@@ -513,7 +531,7 @@ summary{padding:12px;font-weight:700;cursor:pointer}
     <div class="card">
       <div class="field">
         <label>Nome do participante</label>
-        <input type="text" id="newParticipantName" placeholder="Ex: Welinton">
+        <div style="display:flex;gap:10px;align-items:center"><button type="button" class="fotoBox" id="newParticipantFoto" aria-label="Adicionar foto">👤<small>Foto</small></button><input type="text" id="newParticipantName" placeholder="Ex: Welinton"></div>
       </div>
       <div class="field">
         <label>Times que costuma usar (opcional)</label>
@@ -610,9 +628,30 @@ const NAV_ITEMS = [
 ];
 const ABAS_TEMP = ['liga','br','mundial','sc','amis','hist','criar'];
 const MENU_MAIS = [['criar','➕ Criar/Editar temporada'],['hist','🏆 Campeões'],['amis','🤝 Amistosos'],['stats','📊 Estatísticas'],['copa','⚔️ Copa avulsa'],['config','⚙️ Configuração']];
+const ADMIN_KEY='odias_efootball_admin';
+const RESTRITAS=['criar','config','registros','copa'];
+function souAdmin(){ try{ return !!STATE.pin && localStorage.getItem(ADMIN_KEY)===STATE.pin; }catch(e){ return false; } }
+const bloqueado=()=>!!STATE.pin && !souAdmin();
+async function cifrar(v){ const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('odias|'+v)); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join(''); }
+function lembrar(v){ try{ v?localStorage.setItem(ADMIN_KEY,v):localStorage.removeItem(ADMIN_KEY); }catch(e){} }
+function aplicarModo(){ document.body.classList.toggle('leitura',bloqueado()); }
+function modalSenha(){
+  const novo=!STATE.pin;
+  openModal(`<div class="modal-head"><h3>${novo?'Criar senha':'Organizador'}</h3><button class="close-x" data-close>✕</button></div><div class="field"><label>Senha${novo?' (mínimo 6 caracteres)':''}</label><input type="password" id="sn"></div><button class="btn btn-primary btn-block" id="snOk">${novo?'Ativar proteção':'Entrar'}</button>`);
+  document.getElementById('snOk').onclick=async()=>{
+    const v=document.getElementById('sn').value;
+    if(novo && v.length<6){ showToast('Use pelo menos 6 caracteres.'); return; }
+    const h=await cifrar(v);
+    if(!novo && h!==STATE.pin){ showToast('Senha incorreta.'); return; }
+    if(novo){ await dbPut('settings',{key:'pin',value:h}); STATE.pin=h; }
+    lembrar(h); closeModal(); aplicarModo(); switchView(currentView);
+    showToast(novo?'Proteção ativada. Publique os dados.':'Modo organizador.');
+  };
+}
 function abrirMais(){
-  openModal(`<div class="modal-head"><h3>Mais</h3><button class="close-x" data-close>✕</button></div>${MENU_MAIS.map(([k,l])=>`<button class="btn btn-block" data-ir="${k}" style="margin:5px 0">${l}</button>`).join('')}`);
-  document.querySelectorAll('[data-ir]').forEach(b=>b.onclick=()=>{ closeModal(); switchView(b.dataset.ir); });
+  openModal(`<div class="modal-head"><h3>Mais</h3><button class="close-x" data-close>✕</button></div>${[...MENU_MAIS.filter(([k])=>!bloqueado()||!RESTRITAS.includes(k)),['senha',!STATE.pin?'🔒 Proteger com senha':bloqueado()?'🔑 Sou o organizador':'🔒 Sair do modo organizador']].map(([k,l])=>`<button class="btn btn-block" data-ir="${k}" style="margin:5px 0">${l}</button>`).join('')}`);
+  document.querySelectorAll('[data-ir]').forEach(b=>b.onclick=()=>{ closeModal(); const k=b.dataset.ir;
+    if(k!=='senha') switchView(k); else if(souAdmin()){ lembrar(null); aplicarModo(); switchView('liga'); } else modalSenha(); });
 }
 
 /* ---------------- DB (IndexedDB) ---------------- */
@@ -692,6 +731,8 @@ async function reloadState(){
   const cfg = settingsArr.find(s=>s.key==='pontuacao');
   if(cfg) STATE.settings = {...STATE.settings, ...cfg.value};
   STATE.modelos = (await dbGet('settings','modelos'))?.value || [];
+  STATE.tacas = (await dbGet('settings','tacas'))?.value || {};
+  STATE.pin = (await dbGet('settings','pin'))?.value || null;
   STATE.temporadas = (await dbGet('settings','temporadas'))?.value || [];
 }
 
@@ -1311,6 +1352,8 @@ function navBtnHTML(n){
 }
 function switchView(id){
   if(id==='mais'){ abrirMais(); return; }
+  aplicarModo();
+  if(bloqueado() && RESTRITAS.includes(id)) id='liga';
   currentView = id;
   const tela = ABAS_TEMP.includes(id) ? 'camp' : id;
   const aba = NAV_ITEMS.some(n=>n.id===id) ? id : 'mais';
@@ -2436,6 +2479,7 @@ document.getElementById('fileInputCopa').addEventListener('change', async (e)=>{
    UI — CONFIGURAÇÕES
 ========================================================================= */
 function renderConfig(){
+  renderFotos();
   renderParticipantsConfig();
   renderTeamsConfig();
   renderRoundsConfig();
@@ -2456,10 +2500,12 @@ function renderParticipantsConfig(){
       ? `<div>${timesChips}</div>`
       : `<button class="chip-team chip-link" data-linkteam="${p.id}" type="button">⚠️ Sem time vinculado — toque para vincular</button>`;
     return `<div class="list-row" style="align-items:flex-start">
+      <button type="button" class="fotoBox" data-foto="${p.id}" aria-label="Foto de ${esc(p.nome)}">${p.foto?img(p.foto,''):'👤<small>Foto</small>'}</button>
       <div class="info"><div class="t">${esc(p.nome)}</div><div class="s">${jogos} partida(s)</div>${teamLine}</div>
       <div class="act"><button class="tiny-btn" data-editpart="${p.id}">✏️</button><button class="tiny-btn" data-delpart="${p.id}">🗑️</button></div>
     </div>`;
   }).join('');
+  wrap.querySelectorAll('[data-foto]').forEach(b=> b.onclick=()=>escolherFoto(320, async d=>{ await editarParticipante(Number(b.dataset.foto),{foto:d}); await reloadState(); renderParticipantsConfig(); }));
   wrap.querySelectorAll('[data-delpart]').forEach(b=> b.onclick=()=>removerParticipante(Number(b.dataset.delpart)));
   wrap.querySelectorAll('[data-editpart]').forEach(b=> b.onclick=()=>openEditParticipantModal(Number(b.dataset.editpart)));
   wrap.querySelectorAll('[data-linkteam]').forEach(b=> b.onclick=()=>openEditParticipantModal(Number(b.dataset.linkteam)));
@@ -2487,7 +2533,8 @@ document.getElementById('btnAddParticipant').addEventListener('click', async ()=
   const input = document.getElementById('newParticipantName');
   if(!input.value.trim()){ showToast('Informe o nome do participante.'); return; }
   const timesIds = getCheckedTeamIds('newParticipantTeamsChecks');
-  await adicionarParticipante(input.value, timesIds);
+  const novoId = await adicionarParticipante(input.value, timesIds);
+  if(fotoNova){ const nome=nk(input.value); await reloadState(); const alvo=STATE.participantes.find(x=>nk(x.nome)===nome); if(alvo) await editarParticipante(alvo.id,{foto:fotoNova}); await reloadState(); fotoNova=null; document.getElementById('newParticipantFoto').innerHTML='👤<small>Foto</small>'; }
   input.value='';
   renderParticipantsConfig();
   showToast('Participante adicionado.');
@@ -2576,7 +2623,7 @@ document.getElementById('btnSaveCfg').addEventListener('click', async ()=>{
   renderLobby();
 });
 document.getElementById('btnExport').addEventListener('click', async ()=>{
-  const data = { participantes:STATE.participantes, times:STATE.times, rodadas:STATE.rodadas, partidas:STATE.partidas, copas:STATE.copas, modelos:STATE.modelos, temporadas:STATE.temporadas, settings:STATE.settings, exportedAt:new Date().toISOString() };
+  const data = { participantes:STATE.participantes, times:STATE.times, rodadas:STATE.rodadas, partidas:STATE.partidas, copas:STATE.copas, modelos:STATE.modelos, temporadas:STATE.temporadas, tacas:STATE.tacas, pin:STATE.pin, settings:STATE.settings, exportedAt:new Date().toISOString() };
   const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href=url; a.download='odias-efootball-backup.json'; a.click();
@@ -2592,6 +2639,8 @@ document.getElementById('importBackupInput').addEventListener('change', async (e
     await dbClear('copas'); for(const c of data.copas||[]) await dbPut('copas', c);
     await dbPut('settings', {key:'modelos', value:data.modelos||[]});
     await dbPut('settings', {key:'temporadas', value:data.temporadas||[]});
+    await dbPut('settings', {key:'tacas', value:data.tacas||{}});
+    if(data.pin) await dbPut('settings', {key:'pin', value:data.pin});
     await dbClear('participantes'); await dbClear('times'); await dbClear('rodadas'); await dbClear('partidas'); await dbClear('settings');
     for(const p of data.participantes||[]) await dbPut('participantes', p);
     for(const t of data.times||[]) await dbPut('times', t);
@@ -2629,7 +2678,7 @@ function gravarMarca(v){ try{ localStorage.setItem(PUB_KEY, v); }catch(e){} }
 
 document.getElementById('btnPublish').addEventListener('click', async ()=>{
   await reloadState();
-  const data = { publicadoEm:new Date().toISOString(), settings:STATE.settings, modelos:STATE.modelos, temporadas:STATE.temporadas };
+  const data = { publicadoEm:new Date().toISOString(), settings:STATE.settings, modelos:STATE.modelos, temporadas:STATE.temporadas, tacas:STATE.tacas, pin:STATE.pin };
   STORES.forEach(k=> data[k]=STATE[k]);
   const url = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
   const a = document.createElement('a'); a.href=url; a.download='dados.json';
@@ -2646,7 +2695,7 @@ async function sincronizarPublicados(){
     const data = await r.json();
     if(!data.publicadoEm || data.publicadoEm <= lerMarca() || !STORES.every(k=>Array.isArray(data[k]))) return false;
     const temDados = STORES.some(k=>STATE[k].length) || STATE.temporadas.length || STATE.modelos.length;
-    if(temDados && !confirm('Há dados publicados mais recentes. Substituir os dados deste aparelho?')) return false;
+    if(temDados && !bloqueado() && !confirm('Há dados publicados mais recentes. Substituir os dados deste aparelho?')) return false;
     // uma única transação: se falhar, os dados locais são mantidos
     await new Promise((res,rej)=>{
       const t = dbInstance.transaction([...STORES,'settings'], 'readwrite');
@@ -2655,6 +2704,8 @@ async function sincronizarPublicados(){
       if(data.settings) t.objectStore('settings').put({key:'pontuacao', value:data.settings});
       t.objectStore('settings').put({key:'modelos', value:data.modelos||[]});
       t.objectStore('settings').put({key:'temporadas', value:data.temporadas||[]});
+      t.objectStore('settings').put({key:'tacas', value:data.tacas||{}});
+      if(data.pin) t.objectStore('settings').put({key:'pin', value:data.pin});
     });
     gravarMarca(data.publicadoEm);
     await reloadState();
@@ -2768,19 +2819,6 @@ function novoModelo(){
 document.getElementById('btnModelo').addEventListener('click',novoModelo);
 
 /* ---------------- ANIMAÇÃO DO CAMPEÃO ---------------- */
-function celebrarCampeao(copa){
-  if(document.getElementById('festa')) return;
-  const time=timeById(copa.campeaoTimeId), o=document.createElement('div'); o.id='festa';
-  o.innerHTML=`<div class="raios"></div><canvas></canvas><div class="palco"><div class="taca">🏆</div><div class="sobre">CAMPEÃO</div>${time&&time.escudo?`<img src="${time.escudo}">`:''}<div class="nome">${esc(participanteNome(copa.campeaoParticipanteId))}</div><div>${esc(time?time.nome:'')}</div><div class="copa">${esc(copa.nome||'')}</div><button class="btn btn-primary">Fechar</button></div>`;
-  document.body.appendChild(o);
-  let vivo=true; o.querySelector('button').onclick=()=>{vivo=false;o.remove();};
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const c=o.querySelector('canvas'), x=c.getContext('2d'); c.width=innerWidth; c.height=innerHeight;
-  const P=Array.from({length:160},(_,i)=>({x:Math.random()*c.width,y:-Math.random()*c.height,v:2+Math.random()*4,a:Math.random()*6,c:['#FFD23F','#00C2FF','#FF2E88','#3DFF8B','#fff'][i%5]}));
-  (function f(){ if(!vivo) return; x.clearRect(0,0,c.width,c.height);
-    P.forEach(p=>{ p.y+=p.v; p.a+=.1; p.x+=Math.sin(p.a); if(p.y>c.height)p.y=-10; x.fillStyle=p.c; x.fillRect(p.x,p.y,8,12*Math.abs(Math.cos(p.a))); });
-    requestAnimationFrame(f); })();
-}
 
 /* ---------------- CAMPEONATOS / TEMPORADAS ---------------- */
 let campAba='liga', campId=null, focoPend=null;
@@ -2800,7 +2838,7 @@ function marcarTemporadas(){
   });
 }
 const seta=d=>d>0?`<span class="mv up">▲${d}</span>`:d<0?`<span class="mv down">▼${-d}</span>`:'<span class="mv">=</span>';
-async function salvarTemp(){ marcarTemporadas(); await dbPut('settings',{key:'temporadas',value:STATE.temporadas}); renderCamp(); }
+async function salvarTemp(){ if(bloqueado()) return; marcarTemporadas(); const atual=temp(); if(atual) novosCampeoes(atual); await dbPut('settings',{key:'temporadas',value:STATE.temporadas}); renderCamp(); }
 const jogo=(a,b)=>({a,b,g:null,h:null,v:null});
 const venc=m=>m.b===null?m.a:(m.g===null||m.h===null)?null:m.g>m.h?m.a:m.h>m.g?m.b:m.v;
 const embaralha=l=>{ const a=[...l]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
@@ -2867,7 +2905,7 @@ function campeaoSuper(t){
   if(!l||!b) return null;
   return l===b?l:(t.sc&&t.sc.a===l&&t.sc.b===b)?venc(t.sc):null;
 }
-const rotulo=(t,n)=>{ if(n===null) return 'folga'; const e=t.equipes.find(x=>x.n===n); return esc(n)+' <small>('+esc(e?(e.p||'máquina'):'convidado')+')</small>'; };
+const rotulo=(t,n)=>{ if(n===null) return 'folga'; const x=info(t,n); return img(x.time?.escudo,'mini')+esc(n)+' <small>('+esc(x.pNome||'máquina')+')</small>'; };
 
 /* ---------------- PRINT -> JOGO DA LIGA/COPA ---------------- */
 function importarJogo(m){
@@ -2909,6 +2947,55 @@ function confirmarJogo(m,r,inv,duvida){
   };
 }
 
+/* ---------------- FOTOS, ESCUDOS E FESTA DO CAMPEÃO ---------------- */
+const nk=x=>(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
+function info(t,n){
+  const time=STATE.times.find(x=>nk(x.nome)===nk(n)||(x.nomeAlternativo&&nk(x.nomeAlternativo)===nk(n)));
+  const p=nk(t&&t.equipes.find(e=>e.n===n)?.p), P=STATE.participantes;
+  const lig=time?P.filter(x=>(x.timesIds||[]).includes(time.id)):[];
+  const part=p?(lig.find(x=>nk(x.nome).startsWith(p))||P.find(x=>nk(x.nome)===p)||P.find(x=>nk(x.nome).startsWith(p+' '))):(lig.length===1?lig[0]:null);
+  return {time,part,pNome:t?.equipes.find(e=>e.n===n)?.p||part?.nome||''};
+}
+const img=(src,cls)=>src?`<img class="${cls}" src="${src}" alt="">`:'';
+function escolherFoto(max,feito){
+  const i=document.createElement('input'); i.type='file'; i.accept='image/*';
+  i.onchange=()=>{ const f=i.files[0]; if(!f) return; const url=URL.createObjectURL(f), im=new Image();
+    im.onload=()=>{ const k=Math.min(1,max/Math.max(im.width,im.height)), c=document.createElement('canvas'); c.width=im.width*k; c.height=im.height*k; c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(url); feito(c.toDataURL('image/webp',.85)); };
+    im.onerror=()=>showToast('Imagem inválida.'); im.src=url; };
+  i.click();
+}
+const filaFesta=[];
+function festa(f){
+  if(document.getElementById('festa')){ filaFesta.push(f); return; }
+  const o=document.createElement('div'); o.id='festa';
+  o.innerHTML=`<div class="raios"></div><canvas></canvas><div class="palco"><div class="comp">${esc(f.comp)}</div><div class="sobre">CAMPEÃO</div>${STATE.tacas[f.tipo]?img(STATE.tacas[f.tipo],'trofeu'):'<div class="taca">🏆</div>'}<div class="dupla">${img(f.escudo,'escudo')}${f.foto?img(f.foto,'foto'):''}</div><div class="nome">${esc(f.time)}</div><div class="quem">${esc(f.quem||'máquina')}</div><button class="btn btn-primary">Continuar</button></div>`;
+  document.body.appendChild(o);
+  let vivo=true; o.querySelector('button').onclick=()=>{ vivo=false; o.remove(); const p=filaFesta.shift(); if(p) festa(p); };
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c=o.querySelector('canvas'), x=c.getContext('2d'); c.width=innerWidth; c.height=innerHeight;
+  const P=Array.from({length:180},(_,i)=>({x:Math.random()*c.width,y:-Math.random()*c.height,v:2+Math.random()*4,a:Math.random()*6,c:['#FFD23F','#00C2FF','#FF2E88','#3DFF8B','#fff'][i%5]}));
+  (function f(){ if(!vivo) return; x.clearRect(0,0,c.width,c.height); P.forEach(p=>{ p.y+=p.v; p.a+=.1; p.x+=Math.sin(p.a); if(p.y>c.height)p.y=-10; x.fillStyle=p.c; x.fillRect(p.x,p.y,8,12*Math.abs(Math.cos(p.a))); }); requestAnimationFrame(f); })();
+}
+function celebrarCampeao(copa){
+  const time=timeById(copa.campeaoTimeId), p=STATE.participantes.find(x=>x.id===copa.campeaoParticipanteId);
+  festa({tipo:'copa',comp:copa.nome||'Copa',time:time?.nome||'',escudo:time?.escudo,quem:p?.nome,foto:p?.foto});
+}
+const COMPS={liga:t=>[t.nome+' '+t.ano,t.fim?campeaoLiga(t):null],br:t=>['Copa BR '+t.ano,campeaoCopa(t.br)],mundial:t=>['Mundial de Clubes '+t.ano,campeaoCopa(t.mundial)],sc:t=>['Super Copa '+t.ano,t.fim?campeaoSuper(t):null]};
+function festaDe(t,k){ const [comp,n]=COMPS[k](t); if(!n) return; const i=info(t,n); festa({tipo:k,comp,time:n,escudo:i.time?.escudo,quem:i.pNome,foto:i.part?.foto}); }
+function novosCampeoes(t){
+  t.festas=t.festas||{};
+  Object.keys(COMPS).forEach(k=>{ const n=COMPS[k](t)[1]; if(n&&t.festas[k]!==n) festaDe(t,k); t.festas[k]=n; });
+}
+const TACAS=[['liga','Liga'],['br','Copa BR'],['mundial','Mundial de Clubes'],['sc','Super Copa'],['copa','Copa avulsa']];
+let fotoNova=null;
+document.getElementById('newParticipantFoto').onclick=()=>escolherFoto(320,d=>{ fotoNova=d; document.getElementById('newParticipantFoto').innerHTML=img(d,''); });
+function renderFotos(){
+  const sec=document.getElementById('view-config'); let box=document.getElementById('fotosBox');
+  if(!box){ box=document.createElement('div'); box.id='fotosBox'; sec.prepend(box); }
+  box.innerHTML=`<div class="section-title"><h2>Taças das competições</h2></div><div class="card">${TACAS.map(([k,l])=>`<div class="linha"><button type="button" class="fotoBox" data-taca="${k}" aria-label="Taça ${l}">${STATE.tacas[k]?img(STATE.tacas[k],''):'🏆<small>Foto</small>'}</button><b>${l}</b></div>`).join('')}</div>`;
+  box.querySelectorAll('[data-taca]').forEach(b=>b.onclick=()=>escolherFoto(600,async d=>{ await dbPut('settings',{key:'tacas',value:{...STATE.tacas,[b.dataset.taca]:d}}); await reloadState(); renderFotos(); }));
+}
+
 /* ---------------- ESTATÍSTICAS DAS TEMPORADAS ---------------- */
 let estAba='temp';
 function jogosDe(t){
@@ -2926,7 +3013,7 @@ function renderEstat(){
   const destaque=(rotulo,lista,val,txt,menor)=>{
     if(!lista.length) return '';
     const m=(menor?Math.min:Math.max)(...lista.map(val)), q=lista.filter(x=>val(x)===m);
-    return `<div class="card est"><small>${rotulo}</small><b>${q.slice(0,4).map(x=>esc(x.n)).join(' · ')}${q.length>4?' +'+(q.length-4):''}</b><span>${txt(q[0])}</span></div>`;
+    return `<div class="card est"><small>${rotulo}</small><div class="nomes">${q.slice(0,4).map(x=>{ if(rotulo.startsWith('Participante')) return `<b>${img(STATE.participantes.find(y=>nk(y.nome).startsWith(nk(x.n)))?.foto,'avatar')}${esc(x.n)}</b>`; const dono=[...usadas].reverse().find(z=>z.equipes.some(q=>q.n===x.n)), f=info(dono,x.n); return `<b>${img(f.time?.escudo,'escudo')}${esc(x.n)}<small>(${esc(f.pNome||'máquina')})</small></b>`; }).join('')}</div>${q.length>4?'+'+(q.length-4):''}<span>${txt(q[0])}</span></div>`;
   };
   const minimo=Math.max(0,...T.map(x=>x.j))/2;
   let h=`<div class="ctabs"><button data-est="temp" class="${estAba==='temp'?'on':''}">Temporada</button><button data-est="geral" class="${estAba==='geral'?'on':''}">Histórico geral</button></div>`;
@@ -2962,7 +3049,7 @@ function renderEstat(){
 function renderCamp(){
   marcarTemporadas();
   const el=document.getElementById('view-camp'), t=temp(), acoes=[];
-  const bt=(txt,fn,cls='')=>{ acoes.push(fn); return `<button class="btn btn-block ${cls}" data-ac="${acoes.length-1}" style="margin:6px 0">${txt}</button>`; };
+  const bt=(txt,fn,cls='')=>{ acoes.push(fn); return `<button class="btn btn-block ${cls} ${txt.startsWith('🎉')?'':'edit'}" data-ac="${acoes.length-1}" style="margin:6px 0">${txt}</button>`; };
   const jg=[];
   const card=(m,ko,fim)=>{ if(m.b===null||m.a===null) return `<div class="card cj">${rotulo(t,m.a??m.b)} avança (folga)</div>`;
     const i=jg.push(m)-1, emp=ko&&m.g!==null&&m.g===m.h;
@@ -2971,7 +3058,7 @@ function renderCamp(){
   const titulo=x=>`<div class="section-title"><h2>${x}</h2></div>`;
   const campeao=n=>n?`<div class="card" style="text-align:center;font-size:20px">🏆 Campeão: ${rotulo(t,n)}</div>`:'';
   let h='';
-  if(campAba==='criar'||(!t&&campAba!=='amis')){
+  if(!t&&bloqueado()){ h='<div class="card">Aguardando a publicação dos dados.</div>'; } else if(campAba==='criar'||(!t&&campAba!=='amis')){
     const d=t||{nome:'',ano:new Date().getFullYear(),turnos:2,diretos:2,rebaixados:2,brN:8,equipes:[]};
     const campo=(id,l,v,tp='number')=>`<div class="field"><label>${l}</label><input id="${id}" type="${tp}" value="${esc(String(v))}"></div>`;
     const ler=()=>{
@@ -2989,12 +3076,17 @@ function renderCamp(){
     h=titulo('Temporada')+`<div class="card">${campo('cNome','Nome do campeonato',d.nome,'text')}${campo('cAno','Ano da temporada',d.ano)}
     <div class="field"><label>Formato</label><select id="cTur"><option value="1">Turno único</option><option value="2" ${d.turnos===2?'selected':''}>Turno e returno</option></select></div>
     ${campo('cDir','Vagas diretas no Mundial',d.diretos)}<small>Os 2 seguintes disputam mais uma vaga em jogo único.</small>${campo('cReb','Rebaixados',d.rebaixados)}${campo('cBr','Classificados para a Copa BR',d.brN)}
-    <div class="field"><label>Equipes: uma por linha — Equipe; Participante (vazio = máquina)</label><textarea id="cEq" rows="10">${esc(d.equipes.map(e=>e.p?e.n+'; '+e.p:e.n).join('\n'))}</textarea></div></div>
+    <div class="field"><label>Equipes: uma por linha — Equipe; Participante (vazio = máquina)</label>${bt('📥 Carregar times cadastrados',()=>{ if(!STATE.times.length){ showToast('Cadastre os times na Configuração.'); return; } document.getElementById('cEq').value=STATE.times.map(x=>{ const p=STATE.participantes.find(y=>(y.timesIds||[]).includes(x.id)); return p?x.nome+'; '+p.nome:x.nome; }).join('\n'); })}<textarea id="cEq" rows="10">${esc(d.equipes.map(e=>e.p?e.n+'; '+e.p:e.n).join('\n'))}</textarea></div></div>
     ${t?bt('Salvar e sortear novamente',()=>gravar(false),'btn-primary'):''}${bt('Criar nova temporada e sortear',()=>gravar(true),'btn-grass')}
     ${t?bt('Excluir temporada',async()=>{ if(!confirm('Excluir a temporada?')) return; STATE.temporadas=STATE.temporadas.filter(y=>y.id!==t.id); campId=null; await salvarTemp(); },'btn-danger'):''}`;
   } else if(campAba==='liga'){
     const nomes=t.equipes.map(e=>e.n), N=nomes.length, d=t.diretos;
     h=titulo(`${esc(t.nome)} ${t.ano}`)+classif(nomes,t.liga,i=>i<d?'z1':i<d+2?'z2':i>=N-t.rebaixados?'z3':'',t.mov.delta)+'<small>Verde: Mundial · Amarelo: repescagem · Vermelho: rebaixamento<br>Desempate: pontos, vitórias, SG, gols marcados, confronto direto e sorteio.</small>'+campeao(campeaoLiga(t));
+    if(t.liga.flat().some(m=>m.g!==null&&m.h!==null)){
+      const c=tabela(nomes,t.liga).map(x=>x.n), bloco=(tit,l,cor)=>l.length?`<div class="card dest" style="border-color:${cor}"><h3 style="color:${cor}">${tit}</h3><div>${l.map(n=>{const x=info(t,n); return `<span>${img(x.time?.escudo,'escudo')}<b>${esc(n)}</b><small>(${esc(x.pNome||'máquina')})</small></span>`;}).join('')}</div></div>`:'';
+      h+=titulo(completa(t.liga)?'Classificados e rebaixados':'Situação atual')+bloco('🌍 Mundial',c.slice(0,d),'#00e66b')+bloco('⚔️ Repescagem',c.slice(d,d+2),'#ffd000')+bloco('🇧🇷 Copa BR',c.slice(0,t.brN),'#00d4ff')+bloco('⬇️ Rebaixados',c.slice(N-t.rebaixados),'#ff3d5a');
+    }
+    if(t.fim) h+=bt('🎉 Ver animação do campeão',()=>festaDe(t,'liga'),'btn-grass');
     h+=t.fim?'<div class="card" style="text-align:center">✅ Campeonato finalizado</div>'+bt('🔓 Reabrir campeonato',async()=>{ if(confirm('Reabrir para corrigir placares? As copas já criadas não mudam; refaça-as se a classificação mudar.')){ t.fim=false; await salvarTemp(); } })
       :bt('🏁 Finalizar Campeonato',async()=>{
         const falta=t.liga.flat().filter(m=>m.g===null||m.h===null).length;
@@ -3014,7 +3106,7 @@ function renderCamp(){
     const base=mund?vagasMundial(t):completa(t.liga)?tabela(t.equipes.map(e=>e.n),t.liga).slice(0,t.brN).map(x=>x.n):[];
     h=titulo(nomeCopa);
     if(!c){
-      h+=`<div class="card"><p>${base.length?'Classificados carregados. Edite se quiser (um por linha).':'Finalize o campeonato para carregar os classificados.'}</p><div class="field"><textarea id="kEq" rows="8">${esc(base.join('\n'))}</textarea></div><div class="field"><label>Formato</label><select id="kF"><option value="ko">Mata-mata</option><option value="gr">Grupos + mata-mata</option></select></div></div>`+
+      h+=bloqueado()?'<div class="card">Competição ainda não criada.</div>':`<div class="card"><p>${base.length?'Classificados carregados. Edite se quiser (um por linha).':'Finalize o campeonato para carregar os classificados.'}</p><div class="field"><textarea id="kEq" rows="8">${esc(base.join('\n'))}</textarea></div><div class="field"><label>Formato</label><select id="kF"><option value="ko">Mata-mata</option><option value="gr">Grupos + mata-mata</option></select></div></div>`+
       bt('Criar '+nomeCopa,async()=>{
         const l=[...new Set(document.getElementById('kEq').value.split('\n').map(x=>x.trim()).filter(Boolean))], gr=document.getElementById('kF').value==='gr';
         if(!completa(t.liga)){ showToast('Finalize o campeonato primeiro.'); return; }
@@ -3028,7 +3120,7 @@ function renderCamp(){
         if(!c.ko && c.grupos.every(g=>completa(g.r))) h+=bt('Gerar mata-mata',async()=>{ const T=c.grupos.map(g=>tabela(g.n,g.r)); c.ko=chave([...T.map(x=>x[0].n),...T.map(x=>x[1].n).reverse()]); await salvarTemp(); },'btn-grass');
       }
       if(c.ko){ avancar(c.ko); h+=c.ko.map(r=>titulo(({1:'Final',2:'Semifinal',4:'Quartas',8:'Oitavas'})[r.length]||'Fase')+r.map(m=>card(m,true)).join('')).join(''); }
-      h+=campeao(campeaoCopa(c))+bt('Refazer copa',async()=>{ if(confirm('Apagar os resultados desta copa?')){ t[campAba]=null; await salvarTemp(); } },'btn-danger');
+      h+=campeao(campeaoCopa(c))+(campeaoCopa(c)?bt('🎉 Ver animação do campeão',()=>festaDe(t,campAba),'btn-grass'):'')+bt('Refazer copa',async()=>{ if(confirm('Apagar os resultados desta copa?')){ t[campAba]=null; await salvarTemp(); } },'btn-danger');
     }
   } else if(campAba==='sc'){
     const l=campeaoLiga(t), b=campeaoCopa(t.br);
@@ -3055,6 +3147,7 @@ function renderCamp(){
     await salvarTemp();
     el.querySelectorAll('details.rod').forEach((d,n)=>d.open=ab[n]); window.scrollTo(0,y);
   };
+  if(bloqueado()) el.querySelectorAll('[data-j]').forEach(i=>i.disabled=true);
   el.querySelectorAll('[data-j]').forEach(i=>{
     const m=jg[i.dataset.j], k=i.dataset.k, c=i.closest('.cj');
     const ler=()=>{ const v=i.value===''?null:k==='v'?i.value:Math.max(0,parseInt(i.value)||0); if(v!==m[k]){ m[k]=v; if(k!=='v') m.v=null; sujo=true; } };
@@ -3118,6 +3211,10 @@ async function boot(){
   switchView('liga');
 }
 boot();
+/* quem acompanha recebe as atualizações sozinho */
+async function atualizarLeitor(){ if(bloqueado() && !document.hidden && !document.getElementById('festa') && await sincronizarPublicados()) switchView(currentView); }
+setInterval(atualizarLeitor,60000);
+document.addEventListener('visibilitychange',atualizarLeitor);
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
