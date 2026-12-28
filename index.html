@@ -3426,5 +3426,57 @@ setInterval(atualizarLeitor,60000);
 document.addEventListener('visibilitychange',atualizarLeitor);
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
+<script>
+/* ---------------- DESFAZER, PONTO SALVO E VOLTAR AO PUBLICADO ---------------- */
+(()=>{
+const LOJAS=['participantes','times','rodadas','partidas','copas','settings'], MAX=15;
+let ultimo=null, pilha=[], timer=null, fila=Promise.resolve();
+const hist=new Promise((ok,no)=>{ const r=indexedDB.open('odias_hist',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); });
+const kv=async(k,v)=>{ const db=await hist; return new Promise((ok,no)=>{ const t=db.transaction('kv',v===undefined?'readonly':'readwrite'), q=v===undefined?t.objectStore('kv').get(k):t.objectStore('kv').put(v,k); t.oncomplete=()=>ok(q.result); t.onerror=()=>no(t.error); }); };
+const foto=()=>new Promise((ok,no)=>{ const t=dbInstance.transaction(LOJAS,'readonly'), o={}; LOJAS.forEach(l=>t.objectStore(l).getAll().onsuccess=e=>o[l]=e.target.result); t.oncomplete=()=>ok(JSON.stringify(o)); t.onerror=()=>no(t.error); });
+const contar=()=>{ const b=document.getElementById('uDesf'); if(b) b.textContent='↶ Desfazer ('+pilha.length+')'; };
+/* uma ação de cada vez, para não misturar as fotos */
+const naVez=fn=>fila=fila.then(fn).catch(()=>showToast('Não foi possível acessar o histórico.'));
+async function registrar(){
+  clearTimeout(timer); if(ultimo===null) return;
+  const agora=await foto(); if(agora===ultimo) return;
+  pilha=[...pilha,ultimo].slice(-MAX); ultimo=agora; contar(); await kv('pilha',pilha);
+}
+const [put,del,limpa]=[dbPut,dbDelete,dbClear];
+const vigiar=fn=>async(...a)=>{ if(bloqueado()) return fn(...a); if(ultimo===null) ultimo=await foto(); const r=await fn(...a); clearTimeout(timer); timer=setTimeout(()=>naVez(registrar),1200); return r; };
+dbPut=vigiar(put); dbDelete=vigiar(del); dbClear=vigiar(limpa);
+async function aplicar(txt){
+  const o=JSON.parse(txt);
+  await new Promise((ok,no)=>{ const t=dbInstance.transaction(LOJAS,'readwrite'); t.oncomplete=ok; t.onerror=t.onabort=()=>no(t.error); LOJAS.forEach(l=>{ const s=t.objectStore(l); s.clear(); o[l].forEach(x=>s.put(x)); }); });
+  ultimo=txt; await reloadState(); switchView(currentView); contar();
+}
+async function voltar(chave,nome){
+  const alvo=await kv(chave); if(!alvo){ showToast('Ainda não há '+nome+'.'); return; }
+  if(!confirm('Voltar para '+nome+'? Dá para desfazer depois.')) return;
+  await registrar(); const antes=await foto();
+  if(antes!==alvo){ pilha=[...pilha,antes].slice(-MAX); await kv('pilha',pilha); }
+  await aplicar(alvo); showToast('Restaurado.');
+}
+const barra=document.createElement('div'); barra.id='barraDesfazer';
+barra.innerHTML='<button id="uDesf">↶ Desfazer (0)</button><button id="uSalva">💾 Salvar ponto</button><button id="uMais">⏮ Voltar</button>';
+document.body.appendChild(barra);
+document.getElementById('uDesf').onclick=()=>naVez(async()=>{ await registrar(); if(!pilha.length){ showToast('Nada para desfazer.'); return; } const alvo=pilha.pop(); await aplicar(alvo); await kv('pilha',pilha); showToast('Alteração desfeita.'); });
+document.getElementById('uSalva').onclick=()=>naVez(async()=>{ await registrar(); await kv('ponto',await foto()); showToast('Ponto salvo.'); });
+document.getElementById('uMais').onclick=()=>{
+  openModal('<div class="modal-head"><h3>Voltar para</h3><button class="close-x" data-close>✕</button></div><button class="btn btn-block" id="vPonto">💾 Ponto salvo</button><button class="btn btn-block" id="vPub">🌐 Último publicado</button>');
+  document.getElementById('vPonto').onclick=()=>{ closeModal(); naVez(()=>voltar('ponto','o ponto salvo')); };
+  document.getElementById('vPub').onclick=()=>{ closeModal(); naVez(()=>voltar('publicado','o último publicado')); };
+};
+/* publicar zera o histórico: ele passa a contar a partir daqui */
+document.getElementById('btnPublish').addEventListener('click',()=>naVez(async()=>{ clearTimeout(timer); ultimo=await foto(); pilha=[]; contar(); await kv('pilha',pilha); await kv('publicado',ultimo); }));
+kv('pilha').then(p=>{ pilha=p||[]; contar(); });
+})();
+</script>
+<style>
+#barraDesfazer{position:fixed;left:8px;right:8px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:44;display:flex;gap:6px}
+#barraDesfazer button{flex:1;border:2px solid var(--cyan);background:#0b0826ee;color:#fff;border-radius:999px;padding:9px 4px;font-weight:700;font-size:12px}
+body.leitura #barraDesfazer{display:none}
+body:not(.leitura){padding-bottom:56px}
+</style>
 </body>
 </html>
