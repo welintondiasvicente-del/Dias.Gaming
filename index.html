@@ -459,6 +459,10 @@ body.leitura .edit,body.leitura [data-pr]{display:none!important}
 .cal{display:flex;justify-content:space-between;gap:8px;padding:9px 6px;border-bottom:1px solid var(--panel-line)}.cal b{white-space:nowrap}.cal.hoje{background:#008f39;border-radius:8px}.cal.passou{opacity:.5}
 details.card summary{padding:4px}details.card textarea{width:100%;background:var(--bg);color:#fff;border:2px solid var(--panel-line);border-radius:8px;padding:8px}
 .nivel textarea{width:100%;background:var(--bg);color:#fff;border:2px solid var(--panel-line);border-radius:10px;padding:10px;font:inherit;font-size:14px}
+.vaga{display:inline-block;margin:3px;padding:4px 8px;border-radius:999px;background:var(--panel-hi);font-size:12px;font-weight:700}.vaga.ok{background:#008f39}.vaga.demais{background:#d10a28}
+#rSepLista .linha b{font-size:13px;min-width:0}#rSepLista select{width:150px;flex:none}
+label.linha input{width:22px;height:22px;flex:none}
+.pote{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.pote label{display:flex;align-items:center;gap:4px;background:var(--panel-hi);border-radius:999px;padding:7px 11px;font-size:13px}
 </style>
 </head>
 <body>
@@ -583,7 +587,7 @@ details.card summary{padding:4px}details.card textarea{width:100%;background:var
         <div class="field"><label>Vitória</label><input type="number" id="cfgWin" min="0"></div>
         <div class="field"><label>Empate</label><input type="number" id="cfgDraw" min="0"></div>
       </div>
-      <div class="warn-box">Critério de desempate: Pontos → Vitórias → Saldo de gols → Menos derrotas → Gols marcados → Gols sofridos.</div>
+      <div class="warn-box">Critério de desempate: Pontos → Vitórias → Saldo de gols → Gols marcados → Confronto direto → Sorteio.</div>
       <button class="btn btn-primary btn-block" id="btnSaveCfg">Salvar</button>
     </div>
 
@@ -3116,7 +3120,7 @@ function modalNivel(id){
 function celEquipe(t,n){ const x=info(t,n); return `<div class="eq"><span class="crest">${x.time?.escudo?img(x.time.escudo,''):'🛡️'}</span><span>${esc(n)}<small>(${esc(x.pNome||'máquina')})</small></span></div>`; }
 /* ---------------- REGULAMENTO, CALENDÁRIO E FORMATO ---------------- */
 const PAISES=['Espanha','Inglaterra','Alemanha','Itália','França','Portugal'];
-const regra=()=>({inicio:'2027-01-02',intervalo:2,n:16,contAte:9,reb:2,porPais:2,nConv:2,clubes:'',europa:{},conv:'',...STATE.reg});
+const regra=()=>({inicio:'2027-01-02',intervalo:2,n:16,contAte:9,reb:2,porPais:2,nConv:2,clubes:'',europa:{},conv:'',poteL:'',poteM:'',...STATE.reg});
 const linhas=x=>(x||'').split('\n').map(y=>y.trim()).filter(Boolean);
 const mais=(iso,n)=>{ const d=new Date(iso+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
 const br=iso=>iso?iso.slice(8)+'/'+iso.slice(5,7):'';
@@ -3155,14 +3159,16 @@ function sortearGruposMundial(l){
 }
 const rebaixadosDe=t=>tabela(t.equipes.map(e=>e.n),t.liga).slice(-t.rebaixados).map(x=>t.equipes.find(e=>e.n===x.n));
 function formPromocao(u){
-  return `<div class="card">${rebaixadosDe(u).map((q,i)=>`<p>⬇️ Sai <b>${esc(q.n)}</b> (${esc(q.p||'máquina')})</p><div class="field"><label>⬆️ Clube promovido ${i+1}</label><input type="text" id="pc${i}" list="clubesCad"></div><div class="field"><label>Participante (vazio = máquina)</label><input type="text" id="pp${i}" value="${esc(q.p).replace(/"/g,'&quot;')}"></div>`).join('')}<datalist id="clubesCad">${STATE.times.map(x=>`<option value="${esc(x.nome).replace(/"/g,'&quot;')}">`).join('')}</datalist></div>`;
+  return `<div class="card">${rebaixadosDe(u).map((q,i)=>`<p>⬇️ Sai <b>${esc(q.n)}</b> (${esc(q.p||'máquina')})</p><div class="field"><label>⬆️ Clube promovido ${i+1}</label><input type="text" id="pc${i}" list="clubesCad"></div><div class="field"><label>Participante (vazio = máquina)</label><input type="text" id="pp${i}" value="${esc(q.p).replace(/"/g,'&quot;')}"></div>`).join('')}<b>Pote da Liga</b>${listaPote('cP',[...candidatos(linhas(regra().poteL),[...u.equipes.map(e=>e.n),...PAISES.flatMap(p=>linhas(regra().europa[p])),...linhas(regra().conv)],linhas(regra().poteM)),...rebaixadosDe(u).map(q=>({n:q.n,on:false,nota:'rebaixado agora'}))])}<datalist id="clubesCad">${STATE.times.map(x=>`<option value="${esc(x.nome).replace(/"/g,'&quot;')}">`).join('')}</datalist></div>`;
 }
 async function promoverEIniciar(u){
   const fora=rebaixadosDe(u).map(q=>nk(q.n));
   const novos=fora.map((_,i)=>({n:document.getElementById('pc'+i).value.trim(),p:document.getElementById('pp'+i).value.trim()}));
   const fica=u.equipes.filter(q=>!fora.includes(nk(q.n))), nomes=[...fica,...novos].map(q=>nk(q.n));
-  if(novos.some(q=>!q.n||fora.includes(nk(q.n))) || new Set(nomes).size!==nomes.length){ showToast('Informe clubes novos, sem repetição.'); return; }
-  const o={...regra(),n:nomes.length,clubes:[...fica,...novos].map(q=>q.p?q.n+'; '+q.p:q.n).join('\n')};
+  if(novos.some(q=>!q.n) || new Set(nomes).size!==nomes.length){ showToast('Informe clubes novos, sem repetição.'); return; }
+  const entrou=new Set(novos.map(q=>nk(q.n)));
+  const poteL=[...new Set([...linhas(regra().poteL),...rebaixadosDe(u).map(q=>q.n)])].filter(n=>!entrou.has(nk(n))).join('\n');
+  const o={...regra(),poteL,n:nomes.length,clubes:[...fica,...novos].map(q=>q.p?q.n+'; '+q.p:q.n).join('\n')};
   await dbPut('settings',{key:'reg',value:o}); STATE.reg=o; await iniciarTemporada();
 }
 function telaRegulamento(){
@@ -3174,22 +3180,77 @@ function telaRegulamento(){
   +bloco('👑 Rei da América',['Campeão da Liga × campeão da Continental, jogo único.','Campeão e vice vão ao Mundial.'])
   +bloco('🌍 Mundial de Clubes',[`16 clubes: 2 das Américas, ${r.porPais} de cada país (${PAISES.join(', ')}) e ${r.nConv} convidados.`,'4 grupos de 4, turno único. Avançam 2 por grupo.','Sorteio: clubes do mesmo país ficam em grupos diferentes, assim como os dois das Américas.','Quartas: 1ºA×2ºB, 1ºB×2ºA, 1ºC×2ºD, 1ºD×2ºC.','Semifinais e final em jogo único; empate vai aos pênaltis.']);
 }
+/* cada time cadastrado vai para a Liga ou para uma vaga do Mundial */
+function separarTimes(box,r){
+  const campos=[['rClubes','Liga das Américas',()=>Number(box.querySelector('#rN').value)],...PAISES.map((p,i)=>['rE'+i,'Mundial · '+p,()=>Number(box.querySelector('#rPais').value)]),['rConv','Mundial · Convidado',()=>Number(box.querySelector('#rNc').value)],['rPoteL','⏳ Pote da Liga',null],['rPoteM','⏳ Pote do Mundial',null]];
+  const area=id=>box.querySelector('#'+id), nome=l=>nk(l.split(';')[0]);
+  const onde=n=>campos.find(([id])=>linhas(area(id).value).some(l=>nome(l)===nk(n)))?.[0]||'';
+  const contar=()=>box.querySelector('#rSepConta').innerHTML=campos.map(([id,l,max])=>{ const q=linhas(area(id).value).length; return `<span class="vaga ${!max?'':q===max()?'ok':q>max()?'demais':''}">${l.replace('Mundial · ','')} ${q}${max?'/'+max():''}</span>`; }).join('');
+  const montar=()=>{
+    const L=[...STATE.times].sort((a,b)=>a.nome.localeCompare(b.nome));
+    box.querySelector('#rSepLista').innerHTML=L.map(x=>{ const v=onde(x.nome); return `<div class="linha">${img(x.escudo,'mini')}<b>${esc(x.nome)}</b><select data-dest="${x.id}" aria-label="Competição de ${esc(x.nome)}"><option value="">—</option>${campos.map(([id,l])=>`<option value="${id}" ${id===v?'selected':''}>${l}</option>`).join('')}</select></div>`; }).join('')||'Cadastre os times abaixo.';
+    box.querySelectorAll('[data-dest]').forEach(sel=>sel.onchange=()=>{
+      const x=timeById(Number(sel.dataset.dest)), dono=STATE.participantes.find(y=>(y.timesIds||[]).includes(x.id));
+      const antiga=linhas(area('rClubes').value).find(l=>nome(l)===nk(x.nome));
+      const era=onde(x.nome), destino=sel.value||(era==='rClubes'?'rPoteL':era?'rPoteM':'');
+      campos.forEach(([id])=>area(id).value=linhas(area(id).value).filter(l=>nome(l)!==nk(x.nome)).join('\n'));
+      if(destino){ sel.value=destino; area(destino).value=[...linhas(area(destino).value), destino==='rClubes'?(antiga||(dono?x.nome+'; '+dono.nome:x.nome)):x.nome].join('\n'); }
+      contar();
+    });
+    contar();
+  };
+  box.querySelector('#rSep').ontoggle=e=>{ if(e.target.open) montar(); };
+}
+/* potes de espera: um para a Liga e outro para o Mundial */
+function listaPote(classe,L){
+  return `<div class="pote">${L.map(x=>`<label><input type="checkbox" class="${classe}" value="${esc(x.n).replace(/"/g,'&quot;')}" ${x.on?'checked':''}> ${img(info(null,x.n).time?.escudo,'mini')}${esc(x.n)}${x.nota?` <small>(${x.nota})</small>`:''}</label>`).join('')||'<small>Pote vazio.</small>'}</div>`;
+}
+const sorteados=(raiz,classe,qtd)=>{ const l=[...raiz.querySelectorAll('.'+classe+':checked')].map(i=>i.value); if(qtd<1){ showToast('Não há vaga aberta.'); return null; } if(l.length<qtd){ showToast('Marque pelo menos '+qtd+' time(s) no pote.'); return null; } return embaralha(l).slice(0,qtd); };
+/* membros do pote já vêm marcados; times sem destino podem ser marcados */
+function candidatos(proprio,ocupados,outro){
+  const fora=new Set(ocupados.map(nk)), dentro=proprio.filter(n=>!fora.has(nk(n))), ja=new Set([...dentro,...outro].map(nk));
+  return [...dentro.map(n=>({n,on:true})),...STATE.times.map(x=>x.nome).filter(n=>!fora.has(nk(n))&&!ja.has(nk(n))).map(n=>({n,on:false,nota:'sem pote'}))];
+}
+function sorteioVagas(box){
+  const area=id=>box.querySelector('#'+id), el=box.querySelector('#rSorteioCorpo'), clube=l=>l.split(';')[0].trim();
+  const montar=()=>{
+    const liga=linhas(area('rClubes').value).map(clube), eur=PAISES.flatMap((_,i)=>linhas(area('rE'+i).value)), conv=linhas(area('rConv').value);
+    const falta=Math.max(0,Number(area('rN').value)-liga.length);
+    el.innerHTML=`<b>Pote da Liga · ${falta} vaga(s) aberta(s)</b>${listaPote('cL',candidatos(linhas(area('rPoteL').value),[...liga,...eur,...conv],linhas(area('rPoteM').value)))}<button type="button" class="btn btn-block btn-grass" id="sL">🎲 Sortear vagas da Liga</button>
+    <b>Pote do Mundial · ${area('rNc').value} convidado(s)</b>${listaPote('cM',candidatos([...conv,...linhas(area('rPoteM').value)],[...liga,...eur],linhas(area('rPoteL').value)))}<button type="button" class="btn btn-block btn-grass" id="sM">🎲 Sortear convidados</button>`;
+    el.querySelector('#sL').onclick=()=>{
+      const q=sorteados(el,'cL',falta); if(!q) return;
+      area('rClubes').value=[...linhas(area('rClubes').value),...q.map(n=>{ const x=info(null,n).time, d=x&&STATE.participantes.find(y=>(y.timesIds||[]).includes(x.id)); return d?n+'; '+d.nome:n; })].join('\n');
+      area('rPoteL').value=linhas(area('rPoteL').value).filter(n=>!q.includes(n)).join('\n');
+      montar(); showToast('Sorteados: '+q.join(', ')+'. Toque em Salvar.');
+    };
+    el.querySelector('#sM').onclick=()=>{
+      const q=sorteados(el,'cM',Number(area('rNc').value)); if(!q) return;
+      area('rPoteM').value=[...new Set([...linhas(area('rPoteM').value),...conv])].filter(n=>!q.includes(n)).join('\n');
+      area('rConv').value=q.join('\n'); montar(); showToast('Convidados: '+q.join(', ')+'. Toque em Salvar.');
+    };
+  };
+  box.querySelector('#rSorteio').ontoggle=e=>{ if(e.target.open) montar(); };
+}
 function renderFormato(box){
   const r=regra(), c=(id,l,v,tp='number')=>`<div class="field"><label>${l}</label><input id="${id}" type="${tp}" value="${v}"></div>`;
   const a=(id,l,v)=>`<div class="field"><label>${l}</label><textarea id="${id}" rows="4">${esc(v||'')}</textarea></div>`;
   box.insertAdjacentHTML('afterbegin',`<div class="section-title"><h2>Formato e clubes</h2></div>
-  <details class="card"><summary>🏟️ Liga e calendário</summary>${a('rClubes','Clubes (um por linha): Clube; Participante',r.clubes)}<button class="btn btn-block" id="rCarregar">📥 Carregar times cadastrados</button><button class="btn btn-block" id="rTirar">⬇️ Retirar rebaixados da lista</button>${c('rN','Número de clubes',r.n)}${c('rReb','Rebaixados',r.reb)}${c('rIni','Início da Temporada 01',r.inicio,'date')}${c('rInt','Dias sem jogos entre temporadas',r.intervalo)}</details>
+  <details class="card" id="rSep"><summary>📋 Escolher os times de cada competição</summary><div id="rSepConta"></div><div id="rSepLista"></div></details>
+  <details class="card" id="rSorteio"><summary>🎲 Sorteio das vagas</summary><div id="rSorteioCorpo"></div></details>
+  <textarea id="rPoteL" hidden>${esc(r.poteL)}</textarea><textarea id="rPoteM" hidden>${esc(r.poteM)}</textarea>
+  <details class="card"><summary>🏟️ Liga e calendário</summary>${a('rClubes','Clubes (um por linha): Clube; Participante',r.clubes)}<button class="btn btn-block" id="rTirar">⬇️ Retirar rebaixados da lista</button>${c('rN','Número de clubes',r.n)}${c('rReb','Rebaixados',r.reb)}${c('rIni','Início da Temporada 01',r.inicio,'date')}${c('rInt','Dias sem jogos entre temporadas',r.intervalo)}</details>
   <details class="card"><summary>🏆 Copa Continental</summary>${c('rCont','Classificam do 2º até a posição (3, 5 ou 9)',r.contAte)}<small>Mata-mata em jogo único.</small></details>
   <details class="card"><summary>👑 Rei da América</summary><small>Automático: campeão da Liga × campeão da Continental.</small></details>
   <details class="card"><summary>🌍 Mundial de Clubes</summary>${c('rPais','Vagas por país',r.porPais)}${PAISES.map((p,i)=>a('rE'+i,p,r.europa[p])).join('')}${c('rNc','Número de convidados',r.nConv)}${a('rConv','Convidados (um por linha)',r.conv)}</details>
   <button class="btn btn-primary btn-block" id="rOk">Salvar formato e clubes</button>`);
   const v=id=>box.querySelector('#'+id).value, num=id=>Math.max(0,parseInt(v(id))||0);
-  box.querySelector('#rCarregar').onclick=()=>{ box.querySelector('#rClubes').value=STATE.times.map(x=>{ const p=STATE.participantes.find(y=>(y.timesIds||[]).includes(x.id)); return p?x.nome+'; '+p.nome:x.nome; }).join('\n'); };
+  separarTimes(box,r); sorteioVagas(box);
   box.querySelector('#rTirar').onclick=()=>{ const u=temporadasNovas().slice(-1)[0]; if(!u||!u.fim){ showToast('Finalize a Liga primeiro.'); return; }
     const fora=tabela(u.equipes.map(e=>e.n),u.liga).slice(-u.rebaixados).map(x=>nk(x.n));
     box.querySelector('#rClubes').value=linhas(v('rClubes')).filter(l=>!fora.includes(nk(l.split(';')[0]))).join('\n'); };
   box.querySelector('#rOk').onclick=async()=>{
-    const o={inicio:v('rIni')||'2027-01-02',intervalo:num('rInt'),n:num('rN'),contAte:num('rCont'),reb:num('rReb'),porPais:num('rPais'),nConv:num('rNc'),clubes:v('rClubes'),conv:v('rConv'),europa:Object.fromEntries(PAISES.map((p,i)=>[p,v('rE'+i)]))};
+    const o={inicio:v('rIni')||'2027-01-02',intervalo:num('rInt'),n:num('rN'),contAte:num('rCont'),reb:num('rReb'),porPais:num('rPais'),nConv:num('rNc'),clubes:v('rClubes'),poteL:v('rPoteL'),poteM:v('rPoteM'),conv:v('rConv'),europa:Object.fromEntries(PAISES.map((p,i)=>[p,v('rE'+i)]))};
     if(![3,5,9].includes(o.contAte) || o.contAte+o.reb>o.n){ showToast('Continental deve ir até o 3º, 5º ou 9º, sem atingir os rebaixados.'); return; }
     if(PAISES.length*o.porPais+o.nConv!==14){ showToast('Europeus e convidados precisam somar 14.'); return; }
     await dbPut('settings',{key:'reg',value:o}); STATE.reg=o; showToast('Formato salvo.');
@@ -3220,7 +3281,7 @@ function renderCamp(){
   else if(!t&&bloqueado()){ h='<div class="card">Aguardando a publicação dos dados.</div>'; } else if(campAba==='criar'||(!t&&campAba!=='amis')){
     const P=proximaTemporada(), nn=String(P.num).padStart(2,'0');
     const u=temporadasNovas().slice(-1)[0], troca=u&&u.fim;
-    h=titulo('Nova temporada')+(troca?formPromocao(u)+bt('🚀 Trocar e iniciar Temporada '+nn,()=>promoverEIniciar(u),'btn-primary'):'')+`<div class="card" style="text-align:center"><h3>Temporada ${nn}</h3><p>Início em ${br(P.inicio)}/${P.inicio.slice(0,4)}<br>${linhas(regra().clubes).length} de ${regra().n} clubes cadastrados</p></div>`+(troca?'':bt('🚀 Iniciar Temporada '+nn,iniciarTemporada,'btn-primary'))+bt('⚙️ Clubes e formato',()=>switchView('config'))
+    h=titulo('Nova temporada')+(troca?formPromocao(u)+bt('🎲 Sortear promovidos',()=>{ const q=sorteados(document.getElementById('view-camp'),'cP',u.rebaixados); if(q) q.forEach((n,i)=>document.getElementById('pc'+i).value=n); },'btn-grass')+bt('🚀 Trocar e iniciar Temporada '+nn,()=>promoverEIniciar(u),'btn-primary'):'')+`<div class="card" style="text-align:center"><h3>Temporada ${nn}</h3><p>Início em ${br(P.inicio)}/${P.inicio.slice(0,4)}<br>${linhas(regra().clubes).length} de ${regra().n} clubes cadastrados</p></div>`+(troca?'':bt('🚀 Iniciar Temporada '+nn,iniciarTemporada,'btn-primary'))+bt('⚙️ Clubes e formato',()=>switchView('config'))
       +(t?bt('Excluir a temporada selecionada',async()=>{ if(!confirm('Excluir a temporada?')) return; STATE.temporadas=STATE.temporadas.filter(y=>y.id!==t.id); campId=null; await salvarTemp(); },'btn-danger'):'');
   } else if(campAba==='liga'){
     const nomes=t.equipes.map(e=>e.n), N=nomes.length, ate=t.contAte||9, K=datas(t.inicio,t.liga.length);
