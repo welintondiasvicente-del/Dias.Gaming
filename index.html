@@ -458,6 +458,7 @@ body.leitura .edit,body.leitura [data-pr]{display:none!important}
 .regra h3{margin-bottom:6px}.regra ul{padding-left:18px;line-height:1.6}
 .cal{display:flex;justify-content:space-between;gap:8px;padding:9px 6px;border-bottom:1px solid var(--panel-line)}.cal b{white-space:nowrap}.cal.hoje{background:#008f39;border-radius:8px}.cal.passou{opacity:.5}
 details.card summary{padding:4px}details.card textarea{width:100%;background:var(--bg);color:#fff;border:2px solid var(--panel-line);border-radius:8px;padding:8px}
+.nivel textarea{width:100%;background:var(--bg);color:#fff;border:2px solid var(--panel-line);border-radius:10px;padding:10px;font:inherit;font-size:14px}
 </style>
 </head>
 <body>
@@ -2596,7 +2597,7 @@ function renderTeamsConfig(){
     const jogos = STATE.partidas.filter(m=>m.times.includes(t.id)).length;
     return `<div class="list-row">
       ${shieldHTML(t.id)}
-      <div class="info"><div class="t">${esc(t.nome)}</div><div class="s">${t.nomeAlternativo? esc(t.nomeAlternativo)+' · ':''}${jogos} partida(s)</div>${t.forca?`<div class="s">Ataque ${t.forca.a} · Defesa ${t.forca.d} · ${t.forca.e}${t.forca.obs?'<br>'+esc(t.forca.obs):''}</div>${PONTOS.some(([k])=>t.forca[k]?.length)?`<details class="s"><summary>Pontos fortes e fracos</summary>${PONTOS.map(([k,l])=>t.forca[k]?.length?`<b>${l}</b><br>${t.forca[k].map(x=>'• '+esc(x)).join('<br>')}<br>`:'').join('')}</details>`:''}`:''}</div>
+      <div class="info"><div class="t">${esc(t.nome)}</div><div class="s">${t.nomeAlternativo? esc(t.nomeAlternativo)+' · ':''}${jogos} partida(s)</div>${t.forca?`<div class="s">Ataque ${nomeNivel(t.forca.a)} · Defesa ${nomeNivel(t.forca.d)} · ${t.forca.e}</div>`:''}</div>
       <div class="act"><button class="tiny-btn" data-nivel="${t.id}" aria-label="Editar nível">⚙️</button><button class="tiny-btn" data-delteam="${t.id}">🗑️</button></div>
     </div>`;
   }).join('');
@@ -3073,7 +3074,7 @@ const PLACARES=[[0,0,9],[1,1,12],[2,2,5],[1,0,10],[2,0,7],[3,0,3],[2,1,9],[3,1,4
 const ESTILOS=['Equilibrado','Ofensivo','Defensivo','Contra-ataque'];
 const forca=(t,n)=>({a:3,d:3,e:'Equilibrado',obs:'',...(t?.equipes.find(x=>x.n===n)?.f),...(info(t,n).time?.forca)});
 function sortearPlacar(t,m){
-  const A=forca(t,m.a), B=forca(t,m.b), vant=(A.a-B.d)-(B.a-A.d);
+  const A=forca(t,m.a), B=forca(t,m.b), vant=Math.max(-4,Math.min(4,(A.a-B.d)-(B.a-A.d)));
   const est=x=>x.e==='Ofensivo'?.6:x.e==='Defensivo'?-.6:0, gols=(A.a+B.a-A.d-B.d)/2+est(A)+est(B);
   const L=PLACARES.map(([g,h,w])=>{
     let p=w*Math.exp(.15*gols*(g+h-2))*Math.exp(.25*vant*Math.sign(g-h));
@@ -3094,24 +3095,22 @@ async function regravar(){
   el.querySelectorAll('details.rod').forEach((d,i)=>d.open=ab[i]); window.scrollTo(0,y);
 }
 const PONTOS=[['af','Ataque — pontos fortes'],['aq','Ataque — pontos fracos'],['df','Defesa — pontos fortes'],['dq','Defesa — pontos fracos']];
-const campoPonto=(k,v)=>`<input type="text" data-p="${k}" placeholder="Escreva um ponto" value="${esc(v).replace(/"/g,'&quot;')}">`;
-/* campos extras: botão + */
-document.addEventListener('click',e=>{ const b=e.target.closest('[data-mais]'); if(b) b.insertAdjacentHTML('beforebegin',campoPonto(b.dataset.mais,'')); });
+/* junta o que já estava cadastrado no formato antigo, para não perder nada */
+const historicoDe=f=>f.hist!==undefined?f.hist:[...PONTOS.filter(([k])=>f[k]?.length).map(([k,l])=>l+':\n'+f[k].map(x=>'• '+x).join('\n')), f.obs||''].filter(Boolean).join('\n\n');
+const nomeNivel=n=>Number(n)===6?'Elite Europa':n;
 function camposForca(f){
-  const pontos=PONTOS.map(([k,l])=>{ const v=[...(f[k]||[])]; while(v.length<2) v.push(''); return `<b>${l}</b>${v.map(x=>campoPonto(k,x)).join('')}<button type="button" class="btn btn-sm" data-mais="${k}">+ Campo</button>`; }).join('');
-  const sel=(c,v,ops)=>`<select data-f="${c}">${ops.map(o=>`<option ${o==v?'selected':''}>${o}</option>`).join('')}</select>`;
-  return `<div class="nivel"><label>Ataque ${sel('a',f.a,[1,2,3,4,5])}</label><label>Defesa ${sel('d',f.d,[1,2,3,4,5])}</label>${pontos}<label>Estilo ${sel('e',f.e,ESTILOS)}</label><input type="text" data-f="obs" placeholder="Observação (ex.: forte na defesa)" value="${esc(f.obs).replace(/"/g,'&quot;')}"></div>`;
+  const sel=(c,v,ops,rot=o=>o)=>`<select data-f="${c}">${ops.map(o=>`<option value="${o}" ${o==v?'selected':''}>${rot(o)}</option>`).join('')}</select>`;
+  const n=[1,2,3,4,5,6], r=o=>o===6?'6 · Elite Europa':o;
+  return `<div class="nivel"><label>Ataque ${sel('a',f.a,n,r)}</label><label>Defesa ${sel('d',f.d,n,r)}</label><label>Estilo ${sel('e',f.e,ESTILOS)}</label></div>`;
 }
-function lerForca(el){ const v=c=>el.querySelector(`[data-f="${c}"]`).value; const o={a:Number(v('a')),d:Number(v('d')),e:v('e'),obs:v('obs').trim()};
-  PONTOS.forEach(([k])=>o[k]=[...el.querySelectorAll(`[data-p="${k}"]`)].map(i=>i.value.trim()).filter(Boolean));
-  return o; }
+function lerForca(el){ const v=c=>el.querySelector(`[data-f="${c}"]`).value; return {a:Number(v('a')),d:Number(v('d')),e:v('e')}; }
 const FORCA_PADRAO={a:3,d:3,e:'Equilibrado',obs:''};
 function limparForcaNova(){ document.getElementById('newTeamForca').innerHTML=camposForca(FORCA_PADRAO); }
 limparForcaNova();
 function modalNivel(id){
   const x=timeById(id), t=temp(), n=t?.equipes.find(q=>nk(q.n)===nk(x.nome))?.n;
   openModal(`<div class="modal-head"><h3>${esc(x.nome)}</h3><button class="close-x" data-close>✕</button></div><div id="mNivel">${camposForca(x.forca||(n?forca(t,n):FORCA_PADRAO))}</div><button class="btn btn-primary btn-block" id="nOk">Salvar</button>`);
-  document.getElementById('nOk').onclick=async()=>{ await dbPut('times',{...x,forca:lerForca(document.getElementById('mNivel'))}); await reloadState(); closeModal(); renderTeamsConfig(); showToast('Nível salvo.'); };
+  document.getElementById('nOk').onclick=async()=>{ await dbPut('times',{...x,forca:{...x.forca,...lerForca(document.getElementById('mNivel'))}}); await reloadState(); closeModal(); renderTeamsConfig(); showToast('Nível salvo.'); };
 }
 
 function celEquipe(t,n){ const x=info(t,n); return `<div class="eq"><span class="crest">${x.time?.escudo?img(x.time.escudo,''):'🛡️'}</span><span>${esc(n)}<small>(${esc(x.pNome||'máquina')})</small></span></div>`; }
