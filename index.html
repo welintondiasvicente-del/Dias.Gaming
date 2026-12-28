@@ -446,7 +446,7 @@ summary{padding:12px;font-weight:700;cursor:pointer}
 .fotoBox{width:64px;height:64px;flex:none;border:2px dashed var(--panel-line);border-radius:14px;background:var(--bg);color:#fff;font-size:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:0}
 .fotoBox small{font-size:10px;color:var(--text-dim)}.fotoBox img{width:100%;height:100%;object-fit:contain}
 [data-foto].fotoBox img,#newParticipantFoto img{object-fit:cover}
-body.leitura .edit,body.leitura [data-pr]{display:none!important}
+body.leitura .edit,body.leitura [data-pr],body.leitura [data-sim],body.leitura [data-rod]{display:none!important}
 .nivel{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}.nivel b{width:100%}.nivel select{background:var(--panel-hi);color:#fff;border-radius:8px;padding:6px}.nivel input{width:100%;background:var(--bg);color:#fff;border:2px solid var(--panel-line);border-radius:8px;padding:8px}
 .brand .logo{border-radius:18px;background:#000;box-shadow:0 0 14px #0090ff99}
 .ct tr td,.ct tr th{padding-left:2px;padding-right:2px}
@@ -647,10 +647,12 @@ const ABAS_TEMP = ['reg','liga','br','mundial','sc','amis','hist','criar'];
 const MENU_MAIS = [['reg','📜 Regulamento e calendário'],['criar','➕ Criar/Editar temporada'],['hist','🏆 Campeões'],['amis','🤝 Amistosos'],['stats','📊 Estatísticas'],['copa','⚔️ Copa avulsa'],['config','⚙️ Configuração']];
 const ADMIN_KEY='odias_efootball_admin';
 const RESTRITAS=['criar','config','registros','copa'];
-function souAdmin(){ try{ return !!STATE.pin && localStorage.getItem(ADMIN_KEY)===STATE.pin; }catch(e){ return false; } }
-const bloqueado=()=>!!STATE.pin && !souAdmin();
+let sessaoAdmin=false; /* volta a false sempre que o app é aberto */
+const souAdmin=()=>sessaoAdmin;
+const bloqueado=()=>!sessaoAdmin;
+const aparelhoDoOrganizador=()=>{ try{ return !!localStorage.getItem(ADMIN_KEY); }catch(e){ return false; } };
+function lembrar(v){ sessaoAdmin=!!v; if(v){ try{ localStorage.setItem(ADMIN_KEY,'1'); }catch(e){} } }
 async function cifrar(v){ const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('odias|'+v)); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join(''); }
-function lembrar(v){ try{ v?localStorage.setItem(ADMIN_KEY,v):localStorage.removeItem(ADMIN_KEY); }catch(e){} }
 function aplicarModo(){ document.body.classList.toggle('leitura',bloqueado()); }
 function modalSenha(){
   const novo=!STATE.pin;
@@ -666,7 +668,7 @@ function modalSenha(){
   };
 }
 function abrirMais(){
-  openModal(`<div class="modal-head"><h3>Mais</h3><button class="close-x" data-close>✕</button></div>${[...MENU_MAIS.filter(([k])=>!bloqueado()||!RESTRITAS.includes(k)),['senha',!STATE.pin?'🔒 Proteger com senha':bloqueado()?'🔑 Sou o organizador':'🔒 Sair do modo organizador']].map(([k,l])=>`<button class="btn btn-block" data-ir="${k}" style="margin:5px 0">${l}</button>`).join('')}`);
+  openModal(`<div class="modal-head"><h3>Mais</h3><button class="close-x" data-close>✕</button></div>${[...MENU_MAIS.filter(([k])=>!bloqueado()||!RESTRITAS.includes(k)),['senha',bloqueado()?'🔑 Sou o organizador':'🔒 Sair do modo organizador']].map(([k,l])=>`<button class="btn btn-block" data-ir="${k}" style="margin:5px 0">${l}</button>`).join('')}`);
   document.querySelectorAll('[data-ir]').forEach(b=>b.onclick=()=>{ closeModal(); const k=b.dataset.ir;
     if(k!=='senha') switchView(k); else if(souAdmin()){ lembrar(null); aplicarModo(); switchView('liga'); } else modalSenha(); });
 }
@@ -2721,7 +2723,7 @@ async function sincronizarPublicados(){
     const data = await r.json();
     if(!data.publicadoEm || data.publicadoEm <= lerMarca() || !STORES.every(k=>Array.isArray(data[k]))) return false;
     const temDados = STORES.some(k=>STATE[k].length) || STATE.temporadas.length || STATE.modelos.length;
-    if(temDados && !bloqueado() && !confirm('Há dados publicados mais recentes. Substituir os dados deste aparelho?')) return false;
+    if(temDados && aparelhoDoOrganizador() && !confirm('Há dados publicados mais recentes. Substituir os dados deste aparelho?')) return false;
     // uma única transação: se falhar, os dados locais são mantidos
     await new Promise((res,rej)=>{
       const t = dbInstance.transaction([...STORES,'settings'], 'readwrite');
@@ -2997,7 +2999,7 @@ function festa(f){
   const o=document.createElement('div'); o.id='festa';
   o.innerHTML=`<div class="raios"></div><canvas></canvas><div class="palco"><div class="comp">${esc(f.comp)}</div><div class="sobre">CAMPEÃO</div>${STATE.tacas[f.tipo]?img(STATE.tacas[f.tipo],'trofeu'):'<div class="taca">🏆</div>'}<div class="dupla">${img(f.escudo,'escudo')}${f.foto?img(f.foto,'foto'):''}</div><div class="nome">${esc(f.time)}</div><div class="quem">${esc(f.quem||'máquina')}</div><button class="btn btn-primary">Continuar</button></div>`;
   document.body.appendChild(o);
-  let vivo=true; o.querySelector('button').onclick=()=>{ vivo=false; o.remove(); const p=filaFesta.shift(); if(p) festa(p); };
+  let vivo=true; o.querySelector('button').onclick=()=>{ vivo=false; o.remove(); if(f.tipo==='liga') document.querySelector('#view-camp.active .dest')?.scrollIntoView({behavior:'smooth',block:'center'}); const p=filaFesta.shift(); if(p) festa(p); };
   if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c=o.querySelector('canvas'), x=c.getContext('2d'); c.width=innerWidth; c.height=innerHeight;
   const P=Array.from({length:180},(_,i)=>({x:Math.random()*c.width,y:-Math.random()*c.height,v:2+Math.random()*4,a:Math.random()*6,c:['#FFD23F','#00C2FF','#FF2E88','#3DFF8B','#fff'][i%5]}));
@@ -3265,6 +3267,11 @@ function listaMundial(t){
   return new Set(l.map(nk)).size===16?{l}:{erro:'Há clube repetido na lista do Mundial.'};
 }
 
+function festaDoLeitor(t){
+  const k='festa_leitor_'+t.id;
+  try{ if(!bloqueado() || localStorage.getItem(k)) return; localStorage.setItem(k,'1'); }catch(e){ return; }
+  festaDe(t,'liga');
+}
 function renderCamp(){
   marcarTemporadas();
   const el=document.getElementById('view-camp'), t=temp(), acoes=[];
@@ -3286,11 +3293,11 @@ function renderCamp(){
   } else if(campAba==='liga'){
     const nomes=t.equipes.map(e=>e.n), N=nomes.length, ate=t.contAte||9, K=datas(t.inicio,t.liga.length);
     h=titulo(`${esc(t.nome)} ${t.ano}`)+classif(nomes,t.liga,i=>i<1?'z1':i<ate?'z2':i>=N-t.rebaixados?'z3':'',t.mov.delta)+'<small>Verde: Rei da América · Amarelo: Continental · Vermelho: rebaixamento<br>Desempate: pontos, vitórias, SG, gols marcados, confronto direto e sorteio.</small>'+campeao(campeaoLiga(t));
-    if(t.liga.flat().some(m=>m.g!==null&&m.h!==null)){
+    if(t.fim){
       const c=tabela(nomes,t.liga).map(x=>x.n), bloco=(tit,l,cor)=>l.length?`<div class="card dest" style="border-color:${cor}"><h3 style="color:${cor}">${tit}</h3><div>${l.map(n=>{const x=info(t,n); return `<span>${img(x.time?.escudo,'escudo')}<b>${esc(n)}</b><small>(${esc(x.pNome||'máquina')})</small></span>`;}).join('')}</div></div>`:'';
       h+=titulo(completa(t.liga)?'Classificados e rebaixados':'Situação atual')+bloco('👑 Final do Rei da América',c.slice(0,1),'#00e66b')+bloco('🏆 Copa Continental',c.slice(1,ate),'#ffd000')+bloco('⬇️ Rebaixados',c.slice(N-t.rebaixados),'#ff3d5a');
     }
-    if(t.fim) h+=bt('🎉 Ver animação do campeão',()=>festaDe(t,'liga'),'btn-grass');
+    if(t.fim){ h+=bt('🎉 Ver animação do campeão',()=>festaDe(t,'liga'),'btn-grass'); setTimeout(()=>festaDoLeitor(t)); }
     if(t.fim&&t.v===2&&t===temporadasNovas().slice(-1)[0]) h+=bt('➡️ Programar próxima temporada',()=>switchView('criar'),'btn-primary');
     h+=t.fim?'<div class="card" style="text-align:center">✅ Campeonato finalizado</div>'+bt('🔓 Reabrir campeonato',async()=>{ if(confirm('Reabrir para corrigir placares? As copas já criadas não mudam; refaça-as se a classificação mudar.')){ t.fim=false; await salvarTemp(); } })
       :bt('🏁 Finalizar Campeonato',async()=>{
