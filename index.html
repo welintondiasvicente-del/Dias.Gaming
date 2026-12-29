@@ -3589,5 +3589,64 @@ img.pfoto{object-fit:cover;border-radius:50%;border:4px solid var(--gold)}img.pe
 .pgrade{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.pgrade span{background:var(--panel-hi);border-radius:10px;padding:6px;text-align:center}.pgrade small{display:block;color:var(--text-dim)}.pgrade b{font-size:18px}
 .pcard i{display:inline-block;width:30px;height:30px;line-height:30px;margin-right:5px;border-radius:50%;text-align:center;font-style:normal;font-weight:800}.fV{background:#008f39}.fE{background:#b87d00}.fD{background:#d10a28}
 </style>
+<script>
+/* ---------------- MODO TESTE: TEMPORADA SIMULADA (não grava) ---------------- */
+(()=>{
+let emTeste=false, simulada=null, avisos=[], checks=[];
+const gravar=dbPut;
+dbPut=(loja,obj)=>emTeste&&loja==='settings'&&obj.key==='temporadas'?Promise.resolve(obj.key):gravar(loja,obj);
+const completar=(l,n,pre)=>{ const x=[...l].slice(0,n); if(x.length<n){ avisos.push(`${pre}: faltam ${n-x.length} clube(s); usei nomes de teste.`); while(x.length<n) x.push('TESTE '+pre+' '+(x.length+1)); } else if(l.length>n) avisos.push(`${pre}: há ${l.length-n} clube(s) a mais.`); return x; };
+const conferir=(txt,ok)=>checks.push((ok?'✅ ':'❌ ')+txt);
+const jogar=(t,l,mata)=>l.forEach(m=>{ if(m.b!==null) aplicarPlacar(t,m,mata); });
+function mataMata(t,c){ for(;;){ avancar(c.ko); const abertos=c.ko[c.ko.length-1].filter(m=>m.g===null&&m.b!==null); if(!abertos.length) return; jogar(t,abertos,true); } }
+async function simular(){
+  await reloadState(); avisos=[]; checks=[];
+  const r=regra(), P=proximaTemporada();
+  const eq=completar(linhas(r.clubes),r.n,'Liga').map(l=>{ const [n,p]=l.split(';').map(x=>x.trim()); return {n,p:p||''}; });
+  const europa={}; PAISES.forEach(p=>europa[p]=completar(linhas(r.europa[p]),r.porPais,p).join('\n'));
+  const conv=completar(linhas(r.conv),r.nConv,'Convidados').join('\n');
+  STATE.reg={...r,europa,conv};
+  const nomes=eq.map(e=>e.n), t={v:2,id:-1,num:P.num,nome:'Liga das Américas',ano:Number(P.inicio.slice(0,4)),inicio:P.inicio,equipes:eq,turnos:1,rebaixados:r.reb,contAte:r.contAte,liga:sortear(nomes,1),br:null,sc:null,mundial:null,fim:true};
+  jogar(t,t.liga.flat());
+  const tab=tabela(nomes,t.liga);
+  conferir(`Liga: ${t.liga.length} rodadas e ${t.liga.flat().length} jogos`,t.liga.flat().length===r.n*(r.n-1)/2&&tab.every(x=>x.j===r.n-1));
+  t.br={grupos:null,ko:chave(tab.slice(1,r.contAte).map(x=>x.n))}; mataMata(t,t.br);
+  conferir(`Continental: ${t.br.ko.flat().length} jogos, sem o campeão da Liga`,!!campeaoCopa(t.br)&&!t.br.ko[0].some(m=>m.a===tab[0].n||m.b===tab[0].n));
+  t.sc=jogo(campeaoLiga(t),campeaoCopa(t.br)); jogar(t,[t.sc],true);
+  conferir('Rei da América com campeão definido',!!campeaoSuper(t));
+  const L=listaMundial(t), grupos=L.l&&sortearGruposMundial(L.l);
+  if(!grupos) conferir('Mundial: '+(L.erro||'não foi possível separar os países'),false);
+  else{
+    t.mundial={grupos:grupos.map(g=>({n:g,r:sortear(g,1)})),ko:null}; t.mundial.grupos.forEach(g=>jogar(t,g.r.flat()));
+    const [A,B,C,D]=t.mundial.grupos.map(g=>tabela(g.n,g.r).map(x=>x.n));
+    t.mundial.ko=[[jogo(A[0],B[1]),jogo(C[0],D[1]),jogo(B[0],A[1]),jogo(D[0],C[1])]]; jogar(t,t.mundial.ko[0],true); mataMata(t,t.mundial);
+    conferir('Mundial: 16 clubes, 4 grupos e campeão definido',L.l.length===16&&!!campeaoCopa(t.mundial));
+  }
+  const semEscudo=nomes.filter(n=>!info(t,n).time?.escudo); if(semEscudo.length) avisos.push('Sem escudo: '+semEscudo.join(', ')+'.');
+  const semTaca=[['liga','Liga'],['br','Continental'],['sc','Rei da América'],['mundial','Mundial']].filter(([k])=>!STATE.tacas[k]).map(x=>x[1]); if(semTaca.length) avisos.push('Sem foto de taça: '+semTaca.join(', ')+'.');
+  const semFoto=eq.map(e=>info(t,e.n)).filter(x=>x.pNome&&!x.part?.foto).map(x=>x.pNome); if(semFoto.length) avisos.push('Participante sem foto: '+semFoto.join(', ')+'.');
+  simulada=t; STATE.temporadas=[...STATE.temporadas,t]; campId=t.id; emTeste=true; faixa.hidden=false; relatorio();
+}
+function banners(){ const t=simulada; if(!t) return; ['liga','br','sc','mundial'].forEach(k=>festaDe(t,k)); }
+function relatorio(){
+  const t=simulada, c=[['🏟️ Liga',campeaoLiga(t)],['🏆 Continental',campeaoCopa(t.br)],['👑 Rei da América',campeaoSuper(t)],['🌍 Mundial',campeaoCopa(t.mundial)]];
+  openModal(`<div class="modal-head"><h3>🧪 Temporada simulada</h3><button class="close-x" data-close>✕</button></div>${c.map(([l,n])=>`<p>${l}: <b>${esc(n||'—')}</b></p>`).join('')}<hr>${checks.map(x=>`<p>${esc(x)}</p>`).join('')}${avisos.length?'<hr><b>A ajustar</b>'+avisos.map(x=>`<p>⚠️ ${esc(x)}</p>`).join(''):''}
+  <button class="btn btn-primary btn-block" id="tBan">🎉 Ver os banners de campeão</button><button class="btn btn-block" id="tVer">👀 Explorar as telas</button><button class="btn btn-danger btn-block" id="tSair">Encerrar o teste</button>`);
+  document.getElementById('tBan').onclick=()=>{ closeModal(); banners(); };
+  document.getElementById('tVer').onclick=()=>{ closeModal(); switchView('liga'); };
+  document.getElementById('tSair').onclick=()=>{ closeModal(); encerrar(); };
+}
+async function encerrar(){ if(!emTeste) return; emTeste=false; simulada=null; campId=null; faixa.hidden=true; filaFesta.length=0; document.getElementById('festa')?.remove(); await reloadState(); switchView('liga'); showToast('Teste encerrado. Nada foi gravado.'); }
+const faixa=document.createElement('button'); faixa.id='faixaTeste'; faixa.hidden=true; faixa.textContent='🧪 Modo teste · toque para opções'; faixa.onclick=relatorio; document.body.appendChild(faixa);
+/* sair da área das competições para a Configuração encerra o teste, para o backup não levar dados simulados */
+const trocar=switchView;
+switchView=id=>{ if(emTeste&&(id==='config'||id==='criar')){ encerrar().then(()=>trocar(id)); return; } trocar(id); };
+const sec=document.createElement('div');
+sec.innerHTML='<div class="section-title"><h2>Teste</h2></div><div class="card"><button class="btn btn-primary btn-block" id="bSimTudo">🧪 Simular temporada completa</button><small>Não grava nem altera os seus dados.</small></div>';
+document.getElementById('view-config').appendChild(sec);
+document.getElementById('bSimTudo').onclick=()=>simular().catch(e=>{ openModal(`<div class="modal-head"><h3>❌ Erro na simulação</h3><button class="close-x" data-close>✕</button></div><p>${esc(String(e.message||e))}</p>`); });
+})();
+</script>
+<style>#faixaTeste{position:fixed;left:50%;transform:translateX(-50%);top:calc(4px + env(safe-area-inset-top,0px));z-index:46;background:#ffd21f;color:#111;border:0;border-radius:999px;padding:6px 14px;font-weight:800;font-size:12px;white-space:nowrap}#faixaTeste[hidden]{display:none}</style>
 </body>
 </html>
