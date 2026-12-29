@@ -3547,23 +3547,25 @@ function cartao(t,q,d,rank){
   const x=info(t,q.n), L=d.liga, sec=(tit,c)=>`<h4>${tit}</h4>${c}`, grade=l=>`<div class="pgrade">${l.map(([r,v])=>`<span><small>${r}</small><b>${v}</b></span>`).join('')}</div>`;
   let prox='<p>Sem jogo agendado.</p>';
   if(d.prox){ const adv=lado(d.prox.m,q.n)[3], y=info(t,adv); prox=`<p>${img(y.time?.escudo,'mini')}<b>${esc(adv)}</b> (${esc(y.pNome||'máquina')})<br><small>${d.prox.fase}${d.prox.data?' · '+d.prox.data:''}</small></p>`; }
-  return `<details class="pcard"><summary><div class="pfotos">${x.part?.foto?img(x.part.foto,'pfoto'):'<span class="pfoto">👤</span>'}${x.time?.escudo?img(x.time.escudo,'pescudo'):'<span class="pescudo">🛡️</span>'}</div><b>${esc(x.pNome)}</b><span>${esc(q.n)}</span><small>${rank}º no ranking · ${d.aprov}% · toque para abrir</small></summary>
+  return `<div class="pcard"><button type="button" class="resumo" aria-expanded="false"><div class="pfotos">${x.part?.foto?img(x.part.foto,'pfoto'):'<span class="pfoto">👤</span>'}${x.time?.escudo?img(x.time.escudo,'pescudo'):'<span class="pescudo">🛡️</span>'}</div><b>${esc(x.pNome)}</b><span>${esc(q.n)}</span><small>${rank}º no ranking · ${d.aprov}%</small><em class="pver"></em></button><div class="detalhe">
   ${sec('Liga',grade([['Posição',d.pos+'º'],['Pontos',L.p],['Jogos',L.j],['V',L.v],['E',L.e],['D',L.d],['GP',L.gp],['GC',L.gc],['SG',L.sg]]))}
   ${sec('Últimos 5 jogos',d.ultimos.length?`<p>${d.ultimos.map(r=>`<i class="f${r}">${r}</i>`).join('')}</p>`:'<p>Sem jogos.</p>')}
   ${sec('Próximo jogo',prox)}
   ${sec('Confronto entre participantes',d.rivais.map(r=>`<p>${esc(r.nome)}: ${r.v}V · ${r.e}E · ${r.d}D</p>`).join('')||'<p>Sem confrontos.</p>')}
   ${sec(`Médias por print (${d.prints} jogo(s))`,grade([['Posse %',d.media('posse')],['Chutes',d.media('chutes')],['Passes certos',d.media('passesCertos')]]))}
   ${sec('Títulos',`<p>${d.titulos.join('<br>')||'Nenhum título.'}</p>`)}
-  ${sec('Histórico',`<p>${d.historia.join('<br>')}</p>`)}</details>`;
+  ${sec('Histórico',`<p>${d.historia.join('<br>')}</p>`)}</div></div>`;
 }
 const painel=document.createElement('aside'); painel.id='painelPart'; document.body.appendChild(painel);
 const fechar=()=>painel.classList.remove('aberto');
 function abrir(){
   const t=temp();
   const L=t?t.equipes.filter(q=>nomeP(t,q.n)).map(q=>({q,d:dados(t,q)})).sort((a,b)=>b.d.aprov-a.d.aprov||b.d.soma.p-a.d.soma.p||b.d.soma.sg-a.d.soma.sg):[];
-  painel.innerHTML=`<header><h2>👥 Participantes${t?' · '+(t.num?'T'+String(t.num).padStart(2,'0'):t.ano):''}</h2><button id="pX" aria-label="Fechar">✕</button></header>${L.length?'<div class="pacoes"><button id="pAb">▼ Expandir todos</button><button id="pFe">▲ Recolher todos</button></div>':'<p>Nenhum participante na temporada atual.</p>'}${L.map((o,i)=>cartao(t,o.q,o.d,i+1)).join('')}`;
+  painel.innerHTML=`<header><h2>👥 Participantes${t?' · '+(t.num?'T'+String(t.num).padStart(2,'0'):t.ano):''}</h2><button id="pX" aria-label="Fechar">✕</button></header>${L.length?'<div class="pacoes"><button id="pAb">▼ Expandir todos</button><button id="pFe">▲ Recolher todos</button></div>':'<p>Nenhum participante na temporada atual.</p>'}<div class="plista">${L.map((o,i)=>cartao(t,o.q,o.d,i+1)).join('')}</div>`;
   painel.querySelector('#pX').onclick=fechar;
-  const todos=v=>painel.querySelectorAll('details').forEach(d=>d.open=v);
+  const marcar=(c,v)=>{ c.classList.toggle('aberto',v); c.querySelector('.resumo').setAttribute('aria-expanded',v); };
+  const todos=v=>painel.querySelectorAll('.pcard').forEach(c=>marcar(c,v));
+  painel.querySelectorAll('.resumo').forEach(r=>r.onclick=()=>{ const c=r.parentElement, v=!c.classList.contains('aberto'); marcar(c,v); if(v) c.scrollIntoView({block:'start',behavior:'smooth'}); });
   if(L.length){ painel.querySelector('#pAb').onclick=()=>todos(true); painel.querySelector('#pFe').onclick=()=>todos(false); }
   painel.classList.add('aberto');
 }
@@ -3648,5 +3650,17 @@ document.getElementById('bSimTudo').onclick=()=>simular().catch(e=>{ openModal(`
 })();
 </script>
 <style>#faixaTeste{position:fixed;left:50%;transform:translateX(-50%);top:calc(4px + env(safe-area-inset-top,0px));z-index:46;background:#ffd21f;color:#111;border:0;border-radius:999px;padding:6px 14px;font-weight:800;font-size:12px;white-space:nowrap}#faixaTeste[hidden]{display:none}</style>
+<style>
+#painelPart{display:none;transform:none;visibility:visible;transition:none;z-index:60;overflow:hidden;flex-direction:column;padding-bottom:0}
+#painelPart.aberto{display:flex}
+#painelPart header,.pacoes{flex:none}
+#painelPart .plista{flex:1 1 0;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
+#painelPart .resumo{width:100%;background:none;border-radius:0;padding:0;display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff}
+#painelPart .resumo b{font-size:20px}#painelPart .resumo>span{font-weight:700;color:var(--cyan)}
+#painelPart .resumo .pfotos{margin-bottom:4px}
+#painelPart .pfoto,#painelPart .pescudo{width:88px;height:88px;font-size:44px}
+.pcard{margin:8px 0;padding:10px}.detalhe{display:none}.pcard.aberto .detalhe{display:block}
+.pver{font-style:normal;font-size:12px;font-weight:800;color:var(--gold);margin-top:4px}.pver::after{content:"▼ Ver estatísticas"}.pcard.aberto .pver::after{content:"▲ Ocultar"}
+</style>
 </body>
 </html>
