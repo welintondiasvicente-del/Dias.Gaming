@@ -478,6 +478,14 @@ img.lescudo{object-fit:contain;background:#fff;border-radius:10px;padding:3px}
 @keyframes brilho{50%{transform:scale(1.18);opacity:.55}}
 @media(prefers-reduced-motion:reduce){.taca-flut::before,.taca-flut img,.taca-flut span{animation:none}}
 </style>
+<style>
+.mtit{color:var(--gold);font-size:13px;text-transform:uppercase;letter-spacing:.08em;margin:14px 0 8px}
+.mgrade{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mitem{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:72px;padding:8px 6px;border-radius:14px;border:2px solid var(--panel-line);background:var(--panel-hi);color:#fff;font-size:13px;line-height:1.2;text-align:center}
+.mitem span{font-size:22px}
+.mgrade .mitem:last-child:nth-child(odd){grid-column:1/-1}
+.msenha{margin-top:16px}
+</style>
 </head>
 <body>
 
@@ -555,6 +563,7 @@ img.lescudo{object-fit:contain;background:#fff;border-radius:10px;padding:3px}
 
   <!-- ===== CONFIGURAÇÕES ===== -->
   <section class="view" id="view-camp"></section>
+  <section class="view" id="view-part"></section>
 
   <section class="view" id="view-config">
     <div class="section-title"><h2>Participantes</h2></div>
@@ -658,7 +667,7 @@ const NAV_ITEMS = [
   {id:'mais',   ic:'☰', label:'Mais'}
 ];
 const ABAS_TEMP = ['reg','liga','br','mundial','sc','amis','hist','criar'];
-const MENU_MAIS = [['reg','📜 Regulamento e calendário'],['criar','➕ Criar/Editar temporada'],['hist','🏆 Campeões'],['amis','🤝 Amistosos'],['stats','📊 Estatísticas'],['copa','⚔️ Copa avulsa'],['config','⚙️ Configuração']];
+const MENU_MAIS = [['part','👥 Participante'],['reg','📜 Regulamento e calendário'],['criar','➕ Criar/Editar temporada'],['hist','🏆 Campeões'],['amis','🤝 Amistosos'],['stats','📊 Estatísticas'],['copa','⚔️ Copa avulsa'],['config','⚙️ Configuração']];
 const ADMIN_KEY='odias_efootball_admin';
 const RESTRITAS=['criar','config','registros','copa'];
 let sessaoAdmin=false; /* volta a false sempre que o app é aberto */
@@ -681,8 +690,12 @@ function modalSenha(){
     showToast(novo?'Proteção ativada. Publique os dados.':'Modo organizador.');
   };
 }
+const GRUPOS_MAIS=[['Competição',['part','stats','hist','amis','copa']],['Regras e disciplina',['reg','regras','integ','julg']],['Organização',['criar','config']]];
 function abrirMais(){
-  openModal(`<div class="modal-head"><h3>Mais</h3><button class="close-x" data-close>✕</button></div>${[...MENU_MAIS.filter(([k])=>!bloqueado()||!RESTRITAS.includes(k)),['senha',bloqueado()?'🔑 Sou o organizador':'🔒 Sair do modo organizador']].map(([k,l])=>`<button class="btn btn-block" data-ir="${k}" style="margin:5px 0">${l}</button>`).join('')}`);
+  const itens=Object.fromEntries(MENU_MAIS.filter(([k])=>!bloqueado()||!RESTRITAS.includes(k)));
+  const bloco=([titulo,chaves])=>{ const l=chaves.filter(k=>itens[k]); if(!l.length) return '';
+    return `<h4 class="mtit">${titulo}</h4><div class="mgrade">${l.map(k=>{ const [ic,...txt]=itens[k].split(' '); return `<button class="mitem" data-ir="${k}"><span>${ic}</span><b>${txt.join(' ')}</b></button>`; }).join('')}</div>`; };
+  openModal(`<div class="modal-head"><h3>Mais</h3><button class="close-x" data-close>✕</button></div>${GRUPOS_MAIS.map(bloco).join('')}<button class="btn btn-ghost btn-block msenha" data-ir="senha">${bloqueado()?'🔑 Sou o organizador':'🔒 Sair do modo organizador'}</button>`);
   document.querySelectorAll('[data-ir]').forEach(b=>b.onclick=()=>{ closeModal(); const k=b.dataset.ir;
     if(k!=='senha') switchView(k); else if(souAdmin()){ lembrar(null); aplicarModo(); switchView('liga'); } else modalSenha(); });
 }
@@ -1390,6 +1403,7 @@ function switchView(id){
   if(id==='mais'){ abrirMais(); return; }
   aplicarModo();
   if(bloqueado() && RESTRITAS.includes(id)) id='liga';
+  const antes = currentView;
   currentView = id;
   const tela = ABAS_TEMP.includes(id) ? 'camp' : id;
   const aba = NAV_ITEMS.some(n=>n.id===id) ? id : 'mais';
@@ -1403,6 +1417,7 @@ function switchView(id){
   if(id==='copa') renderCopa();
   if(tela==='camp'){ campAba=id; renderCamp(); }
   if(id==='config') renderConfig();
+  if(id==='part') renderPart(antes!=='part'); else fecharVS();
 }
 
 /* =========================================================================
@@ -2884,7 +2899,39 @@ function marcarTemporadas(){
   });
 }
 const seta=d=>d>0?`<span class="mv up">▲${d}</span>`:d<0?`<span class="mv down">▼${-d}</span>`:'<span class="mv">=</span>';
-async function salvarTemp(){ if(bloqueado()) return; marcarTemporadas(); const atual=temp(); if(atual) novosCampeoes(atual); await dbPut('settings',{key:'temporadas',value:STATE.temporadas}); renderCamp(); }
+async function salvarTemp(){ if(bloqueado()) return; marcarTemporadas(); const atual=temp(); if(atual) novosCampeoes(atual); await dbPut('settings',{key:'temporadas',value:STATE.temporadas}); renderCamp(); if(atual) perguntarDatas(atual); }
+/* etapas na ordem do calendário, com a data atual de cada uma e se já terminou */
+function etapas(t){
+  const K=datas(t.inicio,t.liga.length,t.ajustes), E=[];
+  const ok=l=>!!l&&l.length>0&&l.every(m=>m.a===null||m.b===null||(m.g!==null&&m.h!==null));
+  const add=(id,nome,d,feito)=>{ const l=[].concat(d); E.push({id,nome,ini:l[0],fim:l[l.length-1],ok:feito}); };
+  t.liga.forEach((r,i)=>add('l'+i,'Rodada '+(i+1)+' da Liga',K.liga(i),ok(r)));
+  if(t.br&&t.br.ko) avancar(t.br.ko);
+  const fase=(c,n)=>c&&c.ko&&c.ko.find(r=>r.length===n);
+  [[4,'Quartas'],[2,'Semifinais'],[1,'Final']].forEach(([n,nome],i)=>add('b'+n,nome+' da Continental',K.cont[i],ok(fase(t.br,n))));
+  const l=campeaoLiga(t), b=campeaoCopa(t.br);
+  add('sc','Rei da América',K.rei,!!l&&!!b&&(l===b||!!campeaoSuper(t)));
+  const m=t.mundial; if(m&&m.ko) avancar(m.ko);
+  K.grupos.forEach((d,i)=>add('g'+i,'Rodada '+(i+1)+' dos grupos do Mundial',d,!!(m&&m.grupos)&&ok(m.grupos.flatMap(g=>g.r[i]||[]))));
+  add('q','Quartas do Mundial',K.qf,ok(fase(m,4))); add('s','Semifinais do Mundial',K.sf,ok(fase(m,2))); add('f','Final do Mundial',K.final,ok(fase(m,1)));
+  return E;
+}
+function perguntarDatas(t){
+  if(bloqueado()||!t.inicio||t.id<0) return;
+  const E=etapas(t), hoje=new Date().toLocaleDateString('en-CA'); let u=null;
+  for(const e of E){ if(!e.ok) break; u=e; }
+  if(!u||u.fim<=hoje||t.perguntado===u.id) return;
+  const dias=Math.round((Date.parse(u.fim)-Date.parse(hoje))/864e5), novo=[...(t.ajustes||[]),{de:u.ini,dias,hoje}];
+  const K=datas(t.inicio,t.liga.length,t.ajustes), N=datas(t.inicio,t.liga.length,novo), prox=E[E.indexOf(u)+1];
+  openModal(`<div class="modal-head"><h3>📅 Etapa antecipada</h3></div><p><b>${u.nome}</b> terminou antes da data (${br(u.fim)}).</p>
+    ${prox?`<p>Próxima etapa: ${prox.nome}, de <b>${br(prox.ini)}</b> para <b>${br(datasDaEtapa(t,prox.id,novo))}</b></p>`:''}
+    <p>Fim da temporada: de <b>${br(K.fim)}</b> para <b>${br(N.fim)}</b></p>
+    <button class="btn btn-primary btn-block" id="dAtu">Atualizar datas</button><button class="btn btn-block" id="dMan" style="margin-top:8px">Manter datas atuais</button>`,{closable:false});
+  const decidir=async mudar=>{ t.perguntado=u.id; if(mudar) t.ajustes=novo; closeModal(); await salvarTemp(); if(currentView==='part') renderPart(false); showToast(mudar?'Datas atualizadas.':'Datas mantidas.'); };
+  document.getElementById('dAtu').onclick=()=>decidir(true);
+  document.getElementById('dMan').onclick=()=>decidir(false);
+}
+const datasDaEtapa=(t,id,aj)=>etapas({...t,ajustes:aj}).find(e=>e.id===id).ini;
 const jogo=(a,b)=>({a,b,g:null,h:null,v:null});
 const venc=m=>m.b===null?m.a:(m.g===null||m.h===null)?null:m.g>m.h?m.a:m.h>m.g?m.b:m.v;
 const embaralha=l=>{ const a=[...l]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
@@ -3146,19 +3193,20 @@ const regra=()=>({inicio:'2027-01-02',intervalo:2,n:16,contAte:9,reb:2,porPais:2
 const linhas=x=>(x||'').split('\n').map(y=>y.trim()).filter(Boolean);
 const mais=(iso,n)=>{ const d=new Date(iso+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
 const br=iso=>iso?iso.slice(8)+'/'+iso.slice(5,7):'';
-function datas(inicio,rod){
-  const L=2*(rod-1), d=n=>inicio?mais(inicio,n):'';
+function datas(inicio,rod,aj){
+  /* cada antecipação aceita puxa as datas a partir da etapa concluída, nunca para antes do dia dela */
+  const L=2*(rod-1), d=n=>{ if(!inicio) return ''; let x=mais(inicio,n); (aj||[]).forEach(a=>{ if(x>=a.de){ x=mais(x,-a.dias); if(x<a.hoje) x=a.hoje; } }); return x; };
   return {liga:i=>d(2*i), cont:[2,4,6].map(x=>d(L+x)), rei:d(L+9), grupos:[[11,12],[14,15],[17,18]].map(p=>p.map(x=>d(L+x-0))), qf:[d(L+20),d(L+21)], sf:[d(L+23),d(L+24)], final:d(L+26), fim:d(L+27)};
 }
-function calendarioDe(inicio,rod){
-  const k=datas(inicio,rod), a=(x,y)=>x===y?[x,x]:[x,y];
-  return [['Liga das Américas',a(k.liga(0),k.liga(rod-1))],['Copa Continental · quartas',a(k.cont[0],k.cont[0])],['Continental · semifinais',a(k.cont[1],k.cont[1])],['Continental · final',a(k.cont[2],k.cont[2])],['Rei da América',a(k.rei,k.rei)],['Mundial · grupos',a(mais(inicio,2*rod+9),mais(inicio,2*rod+16))],['Mundial · quartas',k.qf],['Mundial · semifinais',k.sf],['Mundial · grande final',a(k.final,k.final)],['Encerramento e premiação',a(k.fim,k.fim)]];
+function calendarioDe(inicio,rod,aj){
+  const k=datas(inicio,rod,aj), a=(x,y)=>x===y?[x,x]:[x,y];
+  return [['Liga das Américas',a(k.liga(0),k.liga(rod-1))],['Copa Continental · quartas',a(k.cont[0],k.cont[0])],['Continental · semifinais',a(k.cont[1],k.cont[1])],['Continental · final',a(k.cont[2],k.cont[2])],['Rei da América',a(k.rei,k.rei)],['Mundial · grupos',a(k.grupos[0][0],k.grupos[2][1])],['Mundial · quartas',k.qf],['Mundial · semifinais',k.sf],['Mundial · grande final',a(k.final,k.final)],['Encerramento e premiação',a(k.fim,k.fim)]];
 }
 const temporadasNovas=()=>(STATE.temporadas||[]).filter(x=>x.v===2);
 function proximaTemporada(){
   const u=temporadasNovas().slice(-1)[0], r=regra();
   if(!u) return {num:1,inicio:r.inicio};
-  let ini=mais(datas(u.inicio,u.liga.length).fim,r.intervalo+1); if(ini.endsWith('-01-01')) ini=mais(ini,1);
+  let ini=mais(datas(u.inicio,u.liga.length,u.ajustes).fim,r.intervalo+1); if(ini.endsWith('-01-01')) ini=mais(ini,1);
   return {num:u.num+1,inicio:ini};
 }
 async function iniciarTemporada(){
@@ -3196,7 +3244,7 @@ async function promoverEIniciar(u){
 function telaRegulamento(){
   const r=regra(), t=temporadasNovas().slice(-1)[0], ini=t?t.inicio:r.inicio, rod=t?t.liga.length:r.n-1, h=new Date().toLocaleDateString('en-CA'), P=t?proximaTemporada():null;
   const bloco=(tit,l)=>`<div class="card regra"><h3>${tit}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
-  return `<div class="section-title"><h2>Calendário · Temporada ${String(t?t.num:1).padStart(2,'0')}</h2></div><div class="card">${calendarioDe(ini,rod).map(([n,[a,b]])=>`<div class="cal ${h>=a&&h<=b?'hoje':h>b?'passou':''}"><span>${n}</span><b>${br(a)}${a!==b?' a '+br(b):''}</b></div>`).join('')}${P?`<div class="cal"><span>Temporada ${String(P.num).padStart(2,'0')}</span><b>${br(P.inicio)}/${P.inicio.slice(0,4)}</b></div>`:''}</div><div class="section-title"><h2>Regulamento</h2></div>`
+  return `<div class="section-title"><h2>Calendário · Temporada ${String(t?t.num:1).padStart(2,'0')}</h2></div><div class="card">${calendarioDe(ini,rod,t&&t.ajustes).map(([n,[a,b]])=>`<div class="cal ${h>=a&&h<=b?'hoje':h>b?'passou':''}"><span>${n}</span><b>${br(a)}${a!==b?' a '+br(b):''}</b></div>`).join('')}${P?`<div class="cal"><span>Temporada ${String(P.num).padStart(2,'0')}</span><b>${br(P.inicio)}/${P.inicio.slice(0,4)}</b></div>`:''}</div><div class="section-title"><h2>Regulamento</h2></div>`
   +bloco('🏟️ Liga das Américas',[`${r.n} clubes, turno único, uma rodada a cada 2 dias.`,'1º: campeão e finalista do Rei da América.',`2º ao ${r.contAte}º: Copa Continental.`,`${r.contAte+1}º ao ${r.n-r.reb}º: aguardam a próxima temporada.`,`Os ${r.reb} últimos são rebaixados e substituídos.`,'Vitória 3 pontos, empate 1, derrota 0.','Desempate: vitórias, saldo, gols marcados, confronto direto e sorteio.'])
   +bloco('🏆 Copa Continental',['Mata-mata em jogo único.','2º×9º, 3º×8º, 4º×7º e 5º×6º.','Empate: direto nos pênaltis.'])
   +bloco('👑 Rei da América',['Campeão da Liga × campeão da Continental, jogo único.','Campeão e vice vão ao Mundial.'])
@@ -3309,6 +3357,7 @@ function cartoesAmistosos(){
     return `<div class="card amis"><div class="atopo"><b>${esc(nome)}</b><em class="${m?'ok':''}">${m?'✅ Concluído':'⏳ Pendente'}</em></div><div class="versus">${gente(0)}<strong>x</strong>${gente(1)}</div><div class="versus">${clube(0)}<strong>${m?m.placar[0]+' x '+m.placar[1]:'– x –'}</strong>${clube(1)}</div></div>`;
   }).join('');
 }
+const soMaquina=(t,m)=>m.a!==null&&m.b!==null&&(m.g===null||m.h===null)&&!info(t,m.a).pNome&&!info(t,m.b).pNome;
 function renderCamp(){
   marcarTemporadas();
   const el=document.getElementById('view-camp'), t=temp(), acoes=[];
@@ -3329,7 +3378,7 @@ function renderCamp(){
     h=titulo('Nova temporada')+(troca?formPromocao(u)+bt('🎲 Sortear promovidos',()=>{ const q=sorteados(document.getElementById('view-camp'),'cP',u.rebaixados); if(q) q.forEach((n,i)=>document.getElementById('pc'+i).value=n); },'btn-grass')+bt('🚀 Trocar e iniciar Temporada '+nn,()=>promoverEIniciar(u),'btn-primary'):'')+`<div class="card" style="text-align:center"><h3>Temporada ${nn}</h3><p>Início em ${br(P.inicio)}/${P.inicio.slice(0,4)}<br>${linhas(regra().clubes).length} de ${regra().n} clubes cadastrados</p></div>`+(troca?'':bt('🚀 Iniciar Temporada '+nn,iniciarTemporada,'btn-primary'))+bt('⚙️ Clubes e formato',()=>switchView('config'))
       +(t?bt('Excluir a temporada selecionada',async()=>{ if(!confirm('Excluir a temporada?')) return; STATE.temporadas=STATE.temporadas.filter(y=>y.id!==t.id); campId=null; await salvarTemp(); },'btn-danger'):'');
   } else if(campAba==='liga'){
-    const nomes=t.equipes.map(e=>e.n), N=nomes.length, ate=t.contAte||9, K=datas(t.inicio,t.liga.length);
+    const nomes=t.equipes.map(e=>e.n), N=nomes.length, ate=t.contAte||9, K=datas(t.inicio,t.liga.length,t.ajustes);
     h=titulo(`${esc(t.nome)} ${t.ano}`)+classif(nomes,t.liga,i=>i<1?'z1':i<ate?'z2':i>=N-t.rebaixados?'z3':'',t.mov.delta)+'<small>Verde: Rei da América · Amarelo: Continental · Vermelho: rebaixamento<br>Desempate: pontos, vitórias, SG, gols marcados, confronto direto e sorteio.</small>'+campeao(campeaoLiga(t));
     if(t.fim){
       const c=tabela(nomes,t.liga).map(x=>x.n), bloco=(tit,l,cor)=>l.length?`<div class="card dest" style="border-color:${cor}"><h3 style="color:${cor}">${tit}</h3><div>${l.map(n=>{const x=info(t,n); return `<span>${img(x.time?.escudo,'escudo')}<b>${esc(n)}</b><small>(${esc(x.pNome||'máquina')})</small></span>`;}).join('')}</div></div>`:'';
@@ -3346,9 +3395,9 @@ function renderCamp(){
         if(!t.br) t.br={grupos:null,ko:chave(tabela(nomes,t.liga).slice(1,ate).map(x=>x.n))};
         await salvarTemp(); showToast('Copa Continental gerada.');
       },'btn-primary');
-    h+=t.liga.map((r,i)=>`<details class="rod" ${r.some(m=>m.g===null)&&t.liga.slice(0,i).every(x=>x.every(m=>m.g!==null))?'open':''}><summary>Rodada ${i+1}${t.inicio?' · '+br(K.liga(i)):''}</summary>${!t.fim&&!bloqueado()&&r.some(m=>m.g===null||m.h===null)?`<button class="btn btn-block btn-grass" data-rod="${i}">🎲 Gerar placares da rodada</button>`:''}${r.map(m=>card(m,false,t.fim)).join('')}</details>`).join('');
+    h+=t.liga.map((r,i)=>`<details class="rod" ${r.some(m=>m.g===null)&&t.liga.slice(0,i).every(x=>x.every(m=>m.g!==null))?'open':''}><summary>Rodada ${i+1}${t.inicio?' · '+br(K.liga(i)):''}</summary>${!t.fim&&!bloqueado()&&r.some(m=>soMaquina(t,m))?`<button class="btn btn-block btn-grass" data-rod="${i}">🎲 Gerar placares da rodada</button>`:''}${r.map(m=>card(m,false,t.fim)).join('')}</details>`).join('');
   } else if(campAba==='mundial'||campAba==='br'){
-    const mund=campAba==='mundial', c=t[campAba], nomeCopa=mund?'Mundial de Clubes':'Copa Continental', K=datas(t.inicio,t.liga.length);
+    const mund=campAba==='mundial', c=t[campAba], nomeCopa=mund?'Mundial de Clubes':'Copa Continental', K=datas(t.inicio,t.liga.length,t.ajustes);
     const em=x=>t.inicio?' · '+x:'';
     h=titulo(nomeCopa);
     if(!c){
@@ -3365,7 +3414,7 @@ function renderCamp(){
     }
   } else if(campAba==='sc'){
     const l=campeaoLiga(t), b=campeaoCopa(t.br);
-    h=titulo('Rei da América'+(t.inicio?' · '+br(datas(t.inicio,t.liga.length).rei):''));
+    h=titulo('Rei da América'+(t.inicio?' · '+br(datas(t.inicio,t.liga.length,t.ajustes).rei):''));
     if(l&&b&&l===b) h+=campeao(l)+'<div class="card">Venceu o Campeonato e a Copa Continental.</div>';
     else if(l&&b){ if(!t.sc||t.sc.a!==l||t.sc.b!==b) t.sc=jogo(l,b); h+=card(t.sc,true)+campeao(campeaoSuper(t)); }
     else h+='<div class="card">Disponível após definir o campeão do campeonato e o da Copa Continental.</div>';
@@ -3386,8 +3435,8 @@ function renderCamp(){
   const sel=el.querySelector('#cSel'); if(sel) sel.onchange=()=>{campId=Number(sel.value);renderCamp();};
   el.querySelectorAll('[data-sim]').forEach(b=>b.onclick=async()=>{ const m=jg[b.dataset.sim]; if(m.g!==null&&m.h!==null&&!confirm('Substituir o placar deste jogo?')) return; aplicarPlacar(t,m,b.dataset.ko==='1'); await regravar(); });
   el.querySelectorAll('[data-rod]').forEach(b=>b.onclick=async()=>{
-    const l=t.liga[b.dataset.rod].filter(m=>m.g===null||m.h===null), com=l.filter(m=>info(t,m.a).pNome||info(t,m.b).pNome).length;
-    if(!confirm('Gerar '+l.length+' placar(es)?'+(com?' Inclui '+com+' jogo(s) com participantes.':''))) return;
+    const l=t.liga[b.dataset.rod].filter(m=>soMaquina(t,m));
+    if(!confirm('Gerar '+l.length+' placar(es) de máquina x máquina? Os jogos de participantes ficam em branco.')) return;
     l.forEach(m=>aplicarPlacar(t,m,false)); await regravar();
   });
   el.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>importarJogo(jg[b.dataset.pr]));
@@ -3526,7 +3575,7 @@ const nomeP=(t,n)=>nk(info(t,n).pNome);
 const doJogo=m=>m&&m.a!==null&&m.b!==null, jogado=m=>m.g!==null&&m.h!==null;
 /* jogos na ordem do calendário: Liga, Continental, Rei, Mundial */
 function agenda(t){
-  const K=datas(t.inicio,t.liga.length), L=[];
+  const K=datas(t.inicio,t.liga.length,t.ajustes), L=[];
   t.liga.forEach((r,i)=>r.forEach(m=>L.push({m,fase:'Liga · rodada '+(i+1),data:t.inicio?br(K.liga(i)):''})));
   const copa=(c,nome)=>{ if(!c) return; (c.grupos||[]).forEach(g=>g.r.forEach(r=>r.forEach(m=>L.push({m,fase:nome+' · grupos'})))); (c.ko||[]).forEach(r=>r.forEach(m=>L.push({m,fase:nome}))); };
   copa(t.br,'Continental'); if(t.sc) L.push({m:t.sc,fase:'Rei da América',data:t.inicio?br(K.rei):''}); copa(t.mundial,'Mundial');
@@ -3683,22 +3732,48 @@ regras:()=>'<div class="section-title"><h2>Cartilha 01 · Regras oficiais</h2></
  +secao('6. Comprovação',['Prints com placar final, equipes e estatísticas (mais de um, se preciso).','O resultado vale após validação do ADM.'])
  +secao('7. Antecipação',['Contra a máquina: avisando o ADM e comprovando.','Entre participantes: acordo dos dois e aviso ao ADM.'])
  +secao('8. Responsabilidades',['Participante: cumprir regras e prazos, comprovar e comunicar problemas.','ADM: validar resultados e analisar ocorrências.','App: registrar resultados, classificação, estatísticas e calendário.','O desconhecimento das regras não justifica o descumprimento.']),
-integ:()=>{ const L=STATE.julg||[]; return '<div class="section-title"><h2>Cartilha 02 · Integridade e antifraude</h2></div>'
+integ:()=>{ return '<div class="section-title"><h2>Cartilha 02 · Integridade e antifraude</h2></div>'
  +secao('1. Prazo',['O limite de cada jogo é a data da rodada ou fase. É permitido antecipar.','No grupo do WhatsApp, envie o print do início com a mensagem <b>iniciada</b>.','Em até 16 minutos, envie o print final e as estatísticas com a mensagem <b>finalizada</b>.'])
  +secao('2. Repetição',['É proibido repetir partida para mudar o resultado.','A primeira partida vale. Repetir só com autorização do ADM.'])
  +secao('3. Desconexão',['Comunique imediatamente no grupo.','Contra a máquina: o resultado é simulado.','Entre participantes: se um cair, o adversário vence por 3×0.','Se os dois caírem, a partida é repetida.'])
  +secao('4. Jogo não realizado',['Passada a data sem justificativa, o placar é simulado.','Problemas informados seguem o item 3.'])
  +secao('5. Fraude',['Proibido adulterar prints, informar placar falso, omitir informações, repetir sem autorização ou buscar vantagem irregular.','O acusado tem direito de se justificar antes da decisão.'])
- +secao('6. Penalidades',['Leve, ligada a uma partida: ela é anulada e o adversário vence por 3×0.','Leve, sem partida: perda de 3 pontos na Liga.','Grave: além da pena, o participante é eliminado da temporada. O clube segue com a máquina.','A reincidência zera a cada temporada, mas fica no histórico. Segunda infração é tratada como grave.'])
+ +secao('6. Penalidades',['Leve, ligada a uma partida, sem alterar o resultado: o participante é punido com a perda de 3 pontos. O placar é mantido.','Leve, ligada a uma partida, com resultado alterado: o placar é invertido para 3×0 a favor do adversário. O infrator perde os 3 pontos da partida e o adversário os recebe.','Leve, sem relação com partida: perda de 3 pontos.','Os pontos perdidos são descontados na classificação da Liga.','Grave: além da pena, o participante é eliminado da temporada. O clube segue com a máquina.','A reincidência zera a cada temporada, mas fica no histórico. Segunda infração é tratada como grave.'])
  +secao('7. Julgamento',['O ADM analisa prints, horários e mensagens do grupo.','Se o ADM for suspeito, um participante é sorteado para julgar. O ADM segue organizando.','Jogar é competir. Respeitar as regras é fazer parte.'])
- +'<div class="section-title"><h2>Decisões</h2></div>'+(L.slice().reverse().map(j=>`<div class="card"><b>${esc(j.nome)}</b> · ${esc(j.temp)}<br>${j.jogo?esc(j.jogo)+'<br>':''}<b>${{nada:'✅ Irregularidade não encontrada',leve:'⚠️ Punição leve',grave:'⛔ Punição grave: eliminado'}[j.veredito]}</b>${j.anulada?' (anulada)':''}<p>Acusação: ${esc(j.acusacao)}</p><p>Justificativa: ${esc(j.defesa||'—')}</p><small>Julgado por ${esc(j.juiz)}</small>${!bloqueado()&&!j.anulada&&j.veredito!=='nada'?`<button class="btn btn-block btn-danger" data-anular="${j.id}">Anular decisão</button>`:''}</div>`).join('')||'<div class="card">Nenhum julgamento.</div>'); },
-julg:()=>{ const t=temp(); if(bloqueado()) return '<div class="card">Acesso do organizador.</div>'; if(!t) return '<div class="card">Inicie uma temporada.</div>';
- const ps=t.equipes.filter(e=>info(t,e.n).pNome);
- return `<div class="section-title"><h2>⚖️ Novo julgamento</h2></div><div class="card"><div class="field"><label>Participante</label><select id="jP">${ps.map(e=>`<option value="${esc(e.n)}">${esc(info(t,e.n).pNome)} · ${esc(e.n)}</option>`).join('')}</select></div>
- <div class="field"><label>Partida relacionada</label><select id="jJ"></select></div><div class="field"><label>Acusação e evidências (prints, horários)</label><textarea id="jA" rows="4"></textarea></div><div class="field"><label>Justificativa do participante</label><textarea id="jD" rows="3"></textarea></div>
- <div class="field"><label>Julgador</label><input id="jZ" value="ADM"></div><button class="btn btn-block" id="jS">🎲 Sortear julgador</button>
- <div class="field"><label>Decisão</label><select id="jV"><option value="nada">Irregularidade não encontrada</option><option value="leve">Leve</option><option value="grave">Grave (elimina da temporada)</option></select></div><p id="jR"></p><button class="btn btn-primary btn-block" id="jOk">Registrar decisão</button></div>`; }
+ +'<button class="btn btn-block" data-ir-julg>⚖️ Ver julgamentos</button>'; },
+julg:()=>{ const L=STATE.julg||[], abertos=L.filter(aberto), feitos=L.filter(j=>!aberto(j)).sort((a,b)=>(b.concluidoEm||b.id)-(a.concluidoEm||a.id));
+ const aba=(k,txt,n)=>`<button data-jaba="${k}" class="${julgAba===k?'on':''}">${txt} (${n})</button>`;
+ return '<div class="section-title"><h2>⚖️ Julgamentos</h2></div><div class="ctabs">'+aba('and','⏳ Em andamento',abertos.length)+aba('conc','✅ Concluídos',feitos.length)+'</div>'
+ +(julgAba==='and'?(abertos.slice().reverse().map(casoAberto).join('')||'<div class="card">Nenhum julgamento em andamento.</div>')+formNovoJulg()
+  :feitos.map(casoFeito).join('')||'<div class="card">Nenhum julgamento concluído.</div>'); }
 };
+let julgAba='and';
+const aberto=j=>j.status==='aberto';
+const dia=ms=>new Date(ms).toLocaleDateString('pt-BR');
+const VEREDITOS={nada:'✅ Irregularidade não encontrada',leve:'⚠️ Punição leve',grave:'⛔ Punição grave: eliminado'};
+const cabecaCaso=j=>`<b>${esc(j.nome)}</b> · ${esc(j.temp)}<br>${j.jogo?esc(j.jogo)+'<br>':''}`;
+function casoFeito(j){
+  return `<div class="card">${cabecaCaso(j)}<b>${VEREDITOS[j.veredito]}</b>${j.anulada?' (anulada)':''}${j.veredito!=='nada'&&(j.alterou||j.pontos)?`<br>Pena: ${j.alterou?'placar invertido para 3×0 a favor do adversário':'−'+j.pontos+' pontos'}`:''}<p>Acusação: ${esc(j.acusacao)}</p><p>Justificativa: ${esc(j.defesa||'—')}</p><small>Julgado por ${esc(j.juiz)} · ${dia(j.concluidoEm||j.id)}</small>${!bloqueado()&&!j.anulada&&j.veredito!=='nada'?`<button class="btn btn-block btn-danger" data-anular="${j.id}">Anular decisão</button>`:''}</div>`;
+}
+const reincidente=j=>(STATE.julg||[]).some(x=>x.id!==j.id&&!aberto(x)&&x.sid===j.sid&&x.nome===j.nome&&x.veredito!=='nada'&&!x.anulada);
+function casoAberto(j){
+  const topo=`${cabecaCaso(j)}<b>⏳ Em andamento</b> · aberto em ${dia(j.id)}<p>Acusação: ${esc(j.acusacao)}</p>`;
+  if(bloqueado()) return `<div class="card">${topo}<p>Justificativa: ${esc(j.defesa||'aguardando')}</p><small>Julgador: ${esc(j.juiz)}</small></div>`;
+  const re=reincidente(j);
+  return `<div class="card" data-caso="${j.id}">${topo}
+  <div class="field"><label>Justificativa do participante</label><textarea data-c="defesa" rows="3">${esc(j.defesa||'')}</textarea></div>
+  <div class="field"><label>Julgador</label><input data-c="juiz" value="${esc(j.juiz||'ADM')}"></div><button class="btn btn-block" data-sortear>🎲 Sortear julgador</button>
+  <div class="field"><label>Decisão</label><select data-c="veredito"><option value="">Escolha…</option><option value="nada">Irregularidade não encontrada</option><option value="leve" ${re?'disabled':''}>Leve</option><option value="grave">Grave (elimina da temporada)</option></select></div>
+  ${j.par?'<div class="field"><label>A irregularidade alterou o resultado?</label><select data-c="alterou"><option value="">Escolha…</option><option value="nao">Não: só perde 3 pontos</option><option value="sim">Sim: o placar vira 3×0 para o adversário</option></select></div>':''}
+  ${re?'<p>⚠️ Reincidente nesta temporada: a pena indicada é grave.</p>':''}
+  <button class="btn btn-block" data-salvar>💾 Salvar andamento</button><button class="btn btn-primary btn-block" data-concluir>✅ Concluir julgamento</button><button class="btn btn-block btn-danger" data-arquivar>Excluir processo</button></div>`;
+}
+function formNovoJulg(){
+  const t=temp(); if(bloqueado()||!t) return '';
+  const ps=t.equipes.filter(e=>info(t,e.n).pNome); if(!ps.length) return '';
+  return `<div class="section-title"><h2>➕ Abrir julgamento</h2></div><div class="card"><div class="field"><label>Participante</label><select id="jP">${ps.map(e=>`<option value="${esc(e.n)}">${esc(info(t,e.n).pNome)} · ${esc(e.n)}</option>`).join('')}</select></div>
+  <div class="field"><label>Partida relacionada</label><select id="jJ"></select></div><div class="field"><label>Acusação e evidências (prints, horários)</label><textarea id="jA" rows="4"></textarea></div><button class="btn btn-primary btn-block" id="jAbrir">Abrir processo</button></div>`;
+}
 function partidasDe(t){
   const l=t.liga.flatMap((r,i)=>r.map(m=>({m,c:'liga',rot:'Liga · rodada '+(i+1)})));
   const copa=(c,k,nome)=>{ if(!c) return; (c.grupos||[]).forEach(g=>g.r.flat().forEach(m=>l.push({m,c:k,rot:nome+' · grupos'}))); (c.ko||[]).flat().forEach(m=>l.push({m,c:k,rot:nome})); };
@@ -3722,30 +3797,54 @@ function telasLigar(){
       const e=s.equipes.find(x=>x.n===j.clube); if(j.veredito==='grave'&&e){ e.p=e.ex||''; delete e.elim; } }
     j.anulada=true; await gravarJulg(); if(s) revisarCopas(s); await salvarTemp();
   });
+  el.querySelectorAll('[data-jaba]').forEach(b=>b.onclick=()=>{ julgAba=b.dataset.jaba; renderCamp(); });
+  el.querySelectorAll('[data-ir-julg]').forEach(b=>b.onclick=()=>switchView('julg'));
+  el.querySelectorAll('[data-caso]').forEach(c=>{
+    const j=STATE.julg.find(x=>x.id===Number(c.dataset.caso)), s=STATE.temporadas.find(x=>x.id===j.sid), v=k=>c.querySelector(`[data-c="${k}"]`).value.trim();
+    const anotar=()=>{ j.defesa=v('defesa'); j.juiz=v('juiz')||'ADM'; };
+    c.querySelector('[data-salvar]').onclick=async()=>{ anotar(); await gravarJulg(); showToast('Andamento salvo.'); };
+    c.querySelector('[data-arquivar]').onclick=async()=>{ if(!confirm('Excluir este processo sem decisão?')) return; STATE.julg=STATE.julg.filter(x=>x!==j); await gravarJulg(); renderCamp(); };
+    c.querySelector('[data-sortear]').onclick=()=>{ if(!s) return; const l=s.equipes.map(e=>info(s,e.n).pNome).filter(n=>n&&nk(n)!==nk(j.nome)); if(!l.length){ showToast('Não há outro participante.'); return; } c.querySelector('[data-c="juiz"]').value=embaralha(l)[0]; };
+    c.querySelector('[data-concluir]').onclick=async()=>{
+      const ver=v('veredito');
+      if(!ver){ showToast('Escolha a decisão.'); return; }
+      if(!s){ showToast('A temporada deste processo não existe mais.'); return; }
+      const e=s.equipes.find(x=>x.n===j.clube), p=j.par;
+      const x=p&&partidasDe(s).find(y=>y.c===p.c&&y.rot===p.rot&&y.m.a===p.a&&y.m.b===p.b);
+      const alt=p?v('alterou'):'nao';
+      if(ver!=='nada'&&!alt){ showToast('Informe se o resultado foi alterado.'); return; }
+      const mudar=ver!=='nada'&&alt==='sim';
+      if(mudar&&(!x||x.m.g===null||x.m.pun)){ showToast('A partida não está disponível (mudou ou já foi punida).'); return; }
+      if(!confirm('Concluir o julgamento com esta decisão?')) return;
+      anotar(); j.veredito=ver; j.status='concluido'; j.concluidoEm=Date.now();
+      if(ver!=='nada'){
+        j.alterou=mudar;
+        if(mudar){ const m=x.m, casa=m.a===j.clube; m.orig={g:m.g,h:m.h,v:m.v,s:m.s,sim:m.sim}; Object.assign(m,{g:casa?0:3,h:casa?3:0,v:null,s:undefined,sim:false,pun:j.id}); }
+        else j.pontos=3;
+        if(ver==='grave'&&e){
+          /* guarda quem jogou as partidas já disputadas, para o histórico não virar "máquina" */
+          partidasDe(s).forEach(({m})=>{ if(m.g!==null&&(m.a===j.clube||m.b===j.clube)) m.ex={[j.clube]:j.nome,...m.ex}; });
+          e.ex=j.nome; e.p=''; e.elim=true;
+        }
+      }
+      julgAba='conc'; await gravarJulg(); revisarCopas(s); await salvarTemp();
+    };
+  });
   if(!q('jP')) return;
   let jogos=[];
-  const infr=()=>(STATE.julg||[]).filter(j=>j.sid===t.id&&j.nome===info(t,q('jP').value).pNome&&j.veredito!=='nada'&&!j.anulada).length;
   const listar=()=>{ const n=q('jP').value; jogos=partidasDe(t).filter(x=>(x.m.a===n||x.m.b===n)&&x.m.g!==null&&x.m.h!==null&&!x.m.pun);
-    q('jJ').innerHTML='<option value="">Nenhuma (não é sobre partida)</option>'+jogos.map((x,i)=>`<option value="${i}">${x.rot}: ${esc(x.m.a)} ${x.m.g} x ${x.m.h} ${esc(x.m.b)}</option>`).join('');
-    q('jR').textContent=infr()?'⚠️ Reincidente nesta temporada: a pena indicada é grave.':''; if(infr()) q('jV').value='grave'; };
+    q('jJ').innerHTML='<option value="">Nenhuma (não é sobre partida)</option>'+jogos.map((x,i)=>`<option value="${i}">${x.rot}: ${esc(x.m.a)} ${x.m.g} x ${x.m.h} ${esc(x.m.b)}</option>`).join(''); };
   q('jP').onchange=listar; listar();
-  q('jS').onclick=()=>{ const acusado=nk(info(t,q('jP').value).pNome), l=t.equipes.map(e=>info(t,e.n).pNome).filter(n=>n&&nk(n)!==acusado); if(!l.length){ showToast('Não há outro participante.'); return; } q('jZ').value=embaralha(l)[0]; };
-  q('jOk').onclick=async()=>{
-    const clube=q('jP').value, e=t.equipes.find(x=>x.n===clube), x=q('jJ').value===''?null:jogos[q('jJ').value], v=q('jV').value;
+  q('jAbrir').onclick=async()=>{
+    const clube=q('jP').value, x=q('jJ').value===''?null:jogos[q('jJ').value];
     if(!q('jA').value.trim()){ showToast('Descreva a acusação.'); return; }
-    if(!confirm('Registrar a decisão?')) return;
-    const j={id:Date.now(),sid:t.id,temp:t.num?'Temporada '+String(t.num).padStart(2,'0'):String(t.ano),nome:info(t,clube).pNome,clube,par:x&&{c:x.c},jogo:x?`${x.rot}: ${x.m.a} x ${x.m.b}`:'',acusacao:q('jA').value.trim(),defesa:q('jD').value.trim(),juiz:q('jZ').value.trim()||'ADM',veredito:v};
-    if(v!=='nada'){
-      if(x){ const m=x.m, casa=m.a===clube; m.orig={g:m.g,h:m.h,v:m.v,s:m.s,sim:m.sim}; Object.assign(m,{g:casa?0:3,h:casa?3:0,v:null,s:undefined,sim:false,pun:j.id}); }
-      else j.pontos=3;
-      if(v==='grave'){ e.ex=j.nome; e.p=''; e.elim=true; }
-    }
-    STATE.julg=[...(STATE.julg||[]),j]; await gravarJulg(); revisarCopas(t); await salvarTemp(); switchView('integ');
+    const j={id:Date.now(),status:'aberto',sid:t.id,temp:t.num?'Temporada '+String(t.num).padStart(2,'0'):String(t.ano),nome:info(t,clube).pNome,clube,par:x&&{c:x.c,rot:x.rot,a:x.m.a,b:x.m.b},jogo:x?`${x.rot}: ${x.m.a} x ${x.m.b}`:'',acusacao:q('jA').value.trim(),defesa:'',juiz:'ADM'};
+    STATE.julg=[...(STATE.julg||[]),j]; await gravarJulg(); renderCamp(); showToast('Processo aberto.');
   };
 }
 async function simularVencidos(){
   const t=temporadasNovas().slice(-1)[0]; if(!t||bloqueado()) return;
-  const hoje=new Date().toLocaleDateString('en-CA'), K=datas(t.inicio,t.liga.length), l=[];
+  const hoje=new Date().toLocaleDateString('en-CA'), K=datas(t.inicio,t.liga.length,t.ajustes), l=[];
   t.liga.forEach((r,i)=>{ if(K.liga(i)<hoje) r.forEach(m=>l.push([m,false])); });
   if(t.br) t.br.ko.forEach(r=>{ if(K.cont[r.length===4?0:r.length===2?1:2]<hoje) r.forEach(m=>l.push([m,true])); });
   if(t.sc&&K.rei<hoje) l.push([t.sc,true]);
@@ -3756,10 +3855,135 @@ async function simularVencidos(){
 }
 (()=>{
   const l0=lembrar; lembrar=v=>{ l0(v); if(v) setTimeout(simularVencidos,900); };
-  ABAS_TEMP.push('regras','integ','julg'); RESTRITAS.push('julg');
-  MENU_MAIS.unshift(['regras','📘 Regras Oficiais'],['integ','🛡️ Integridade'],['julg','⚖️ Julgamento']);
+  ABAS_TEMP.push('regras','integ','julg');
+  MENU_MAIS.unshift(['regras','📘 Regras Oficiais'],['integ','🛡️ Integridade'],['julg','⚖️ Julgamentos']);
 })();
 </script>
 <style>#view-camp textarea{font:inherit}</style>
+<script>
+/* ---------------- ABA PARTICIPANTE: RODADAS E CONFRONTOS ---------------- */
+const EU_KEY='odias_eu';
+let ptRod=null, ptSoDiretos=false, vsTimer=null;
+const lerEu=()=>{ try{ return localStorage.getItem(EU_KEY)||''; }catch(e){ return ''; } };
+const gravarEu=v=>{ try{ localStorage.setItem(EU_KEY,v); }catch(e){} };
+
+/* todas as rodadas e fases da temporada, na ordem do calendário */
+function rodadasDe(t){
+  const K=datas(t.inicio,t.liga.length), L=[];
+  const add=(id,nome,data,jogos)=>{ jogos=jogos.filter(m=>m&&m.a!==null&&m.b!==null); if(jogos.length) L.push({id,nome,data:t.inicio?data:'',jogos}); };
+  t.liga.forEach((r,i)=>add('l'+i,'Liga · Rodada '+(i+1),K.liga(i),r));
+  const fase=n=>({8:'Oitavas',4:'Quartas',2:'Semifinal',1:'Final'})[n]||'Fase';
+  if(t.br&&t.br.ko){ avancar(t.br.ko); t.br.ko.forEach(r=>{ const i=r.length===4?0:r.length===2?1:2; add('b'+r.length,'Continental · '+fase(r.length),K.cont[i],r); }); }
+  if(t.sc) add('sc','Rei da América',K.rei,[t.sc]);
+  const m=t.mundial;
+  if(m){
+    const n=Math.max(0,...(m.grupos||[]).map(g=>g.r.length));
+    for(let i=0;i<n;i++) add('g'+i,'Mundial · Grupos, rodada '+(i+1),K.grupos[i]?.[0],m.grupos.flatMap(g=>g.r[i]||[]));
+    if(m.ko){ avancar(m.ko); m.ko.forEach(r=>add('m'+r.length,'Mundial · '+fase(r.length),r.length===4?K.qf[0]:r.length===2?K.sf[0]:K.final,r)); }
+  }
+  return t.inicio?L.sort((a,b)=>String(a.data).localeCompare(String(b.data))):L;
+}
+function ladoPT(t,m,n){
+  const x=info(t,n), ex=m.ex&&m.ex[n], nome=ex||x.pNome;
+  const part=ex?STATE.participantes.find(p=>nk(p.nome)===nk(ex)||nk(p.nome).startsWith(nk(ex)+' ')):x.part;
+  return {clube:n,escudo:x.time?.escudo,nome,foto:part?.foto};
+}
+const jogoPT=(t,m)=>{ const a=ladoPT(t,m,m.a), b=ladoPT(t,m,m.b), g=m.g!==null&&m.h!==null; return {m,a,b,feito:g,direto:!!(a.nome&&b.nome&&nk(a.nome)!==nk(b.nome))}; };
+const temEu=(j,eu)=>!!eu&&[j.a,j.b].some(l=>nk(l.nome)===eu);
+const escudoPT=(l,cls)=>l.escudo?img(l.escudo,cls):`<i class="${cls}">🛡️</i>`;
+/* participante: foto dele + clube; máquina: só o escudo do clube */
+function blocoPT(l){
+  if(!l.nome) return `<div class="ptl">${escudoPT(l,'ptclube')}<b>${esc(l.clube)}</b></div>`;
+  return `<div class="ptl"><div class="ptfw">${l.foto?img(l.foto,'ptfoto'):'<i class="ptfoto">👤</i>'}${escudoPT(l,'ptmini')}</div><b>${esc(l.nome)}</b><small>${esc(l.clube)}</small></div>`;
+}
+const placarPT=j=>j.feito?`${j.m.g} x ${j.m.h}${j.m.v?`<small>pên.: ${esc(j.m.v)}</small>`:''}${j.m.pun?'<small>⚖️ decisão</small>':''}`:'VS';
+const cardPT=(j,eu)=>`<div class="card ptj ${j.direto?'direto':''} ${temEu(j,eu)?'meu':''}">${j.direto?'<div class="ptselo">🔥 CONFRONTO DIRETO</div>':''}<div class="ptduelo">${blocoPT(j.a)}<strong>${placarPT(j)}</strong>${blocoPT(j.b)}</div></div>`;
+
+function fecharVS(){ clearTimeout(vsTimer); document.getElementById('vsShow')?.remove(); }
+/* um destaque por vez: o primeiro confronto, depois o segundo… */
+function mostrarVS(lista,titulo,i=0){
+  fecharVS();
+  if(i>=lista.length||document.getElementById('festa')) return;
+  const j=lista[i], o=document.createElement('div'); o.id='vsShow';
+  o.innerHTML=`<div class="vsraios"></div><div class="vstopo"><span>${esc(titulo)}</span><h2>🔥 CONFRONTO DIRETO</h2>${lista.length>1?`<small>${i+1} de ${lista.length}</small>`:''}</div>
+  <div class="vsduelo"><div class="vsl esq">${blocoPT(j.a)}</div><div class="vsx">${j.feito?j.m.g+' x '+j.m.h:'VS'}</div><div class="vsl dir">${blocoPT(j.b)}</div></div>
+  <div class="vsacoes"><button class="btn btn-primary" data-prox>${i+1<lista.length?'Próximo confronto ▶':'Ver a rodada'}</button>${i+1<lista.length?'<button class="btn btn-ghost" data-pular>Pular</button>':''}</div>`;
+  document.body.appendChild(o);
+  const seguir=()=>mostrarVS(lista,titulo,i+1);
+  o.onclick=e=>e.target.closest('[data-pular]')?fecharVS():seguir();
+  vsTimer=setTimeout(seguir,4500);
+}
+
+function renderPart(entrou){
+  const el=document.getElementById('view-part'), t=temp();
+  if(!t){ el.innerHTML='<div class="card">Nenhuma temporada iniciada.</div>'; return; }
+  if(entrou) ptRod=null;
+  const R=rodadasDe(t).map(r=>({...r,jogos:r.jogos.map(m=>jogoPT(t,m))}));
+  const nomes=[...new Set(t.equipes.map(e=>e.ex||info(t,e.n).pNome).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  let eu=nk(lerEu()); if(!nomes.some(n=>nk(n)===eu)) eu='';
+  const meuOuGente=j=>eu?temEu(j,eu):!!(j.a.nome||j.b.nome);
+  const atual=R.find(r=>r.jogos.some(j=>!j.feito&&meuOuGente(j)))||R.find(r=>r.jogos.some(j=>!j.feito))||R[R.length-1];
+  const r=R.find(x=>x.id===ptRod)||atual;
+  const temporadas=STATE.temporadas||[];
+  const peso=j=>(temEu(j,eu)?0:2)+(j.direto?0:1);
+  const daRodada=r?r.jogos.filter(j=>j.a.nome||j.b.nome).sort((a,b)=>peso(a)-peso(b)):[];
+  const diretos=daRodada.filter(j=>j.direto);
+  const jogando=new Set(daRodada.flatMap(j=>[nk(j.a.nome),nk(j.b.nome)]));
+  const fora=nomes.filter(n=>!jogando.has(nk(n)));
+  const hist=R.slice().reverse().map(x=>({x,l:x.jogos.filter(j=>j.feito&&(ptSoDiretos?j.direto:(j.a.nome||j.b.nome))).sort((a,b)=>b.direto-a.direto)})).filter(h=>h.l.length);
+  el.innerHTML=`<div class="section-title"><h2>👥 Participante</h2></div>
+  ${temporadas.length>1?`<select id="ptTemp" class="ptsel">${temporadas.map(x=>`<option value="${x.id}" ${x.id===t.id?'selected':''}>Temporada ${x.num?String(x.num).padStart(2,'0')+' · ':''}${x.ano}</option>`).join('')}</select>`:''}
+  <select id="ptEu" class="ptsel" aria-label="Quem é você"><option value="">👤 Quem é você? (ver todos)</option>${nomes.map(n=>`<option ${nk(n)===eu?'selected':''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
+  ${r?`<select id="ptRodada" class="ptsel" aria-label="Rodada">${R.map(x=>`<option value="${x.id}" ${x.id===r.id?'selected':''}>${x.nome}${x.data?' · '+br(x.data):''}${x===atual?' (atual)':''}</option>`).join('')}</select>
+  ${diretos.length?'<button class="btn btn-block" id="ptRever">▶ Rever destaque dos confrontos</button>':''}
+  ${daRodada.map(j=>cardPT(j,eu)).join('')||'<div class="card">Nenhum participante joga nesta rodada.</div>'}
+  ${fora.length&&daRodada.length?`<div class="card"><small>Sem jogo nesta rodada: ${fora.map(esc).join(', ')}</small></div>`:''}`:'<div class="card">Nenhum jogo gerado.</div>'}
+  <div class="section-title"><h2>📜 Histórico de resultados</h2></div>
+  <label class="ptfiltro"><input type="checkbox" id="ptDir" ${ptSoDiretos?'checked':''}> Só confrontos diretos</label>
+  ${hist.map(h=>`<h4 class="pth">${h.x.nome}</h4>${h.l.map(j=>cardPT(j,eu)).join('')}`).join('')||'<div class="card">Nenhum resultado ainda.</div>'}`;
+  const q=id=>el.querySelector('#'+id);
+  const destacar=()=>{ if(diretos.length) mostrarVS(diretos,r.nome); };
+  if(q('ptTemp')) q('ptTemp').onchange=e=>{ campId=Number(e.target.value); renderPart(true); };
+  q('ptEu').onchange=e=>{ gravarEu(e.target.value); renderPart(true); };
+  if(q('ptRodada')) q('ptRodada').onchange=e=>{ ptRod=e.target.value; renderPart(false); const b=el.querySelector('#ptRever'); if(b) b.click(); };
+  if(q('ptRever')) q('ptRever').onclick=destacar;
+  q('ptDir').onchange=e=>{ ptSoDiretos=e.target.checked; const y=window.scrollY; renderPart(false); window.scrollTo(0,y); };
+  if(entrou) destacar();
+}
+</script>
+<style>
+body:has(#view-part.active) .fab{display:none}
+.ptsel{width:100%;margin-bottom:8px}
+.ptj{padding:12px 8px;margin:10px 0}
+.ptj.direto{border:2px solid var(--gold);animation:ptbrilho 1.8s ease-in-out infinite alternate}
+.ptj.meu{outline:3px solid var(--cyan);outline-offset:1px}
+.ptselo{text-align:center;color:var(--gold);font-weight:800;font-size:12px;margin-bottom:8px}
+.ptduelo{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}
+.ptduelo>strong{font-size:22px;text-align:center}.ptduelo>strong small{display:block;font-size:10px;color:var(--text-dim)}
+.ptl{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;min-width:0;overflow-wrap:anywhere}
+.ptl small{color:var(--cyan)}
+.ptfw{position:relative}
+.ptfoto,.ptclube,.ptmini{display:flex;align-items:center;justify-content:center;font-style:normal}
+.ptfoto{width:76px;height:76px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);background:var(--panel-hi);font-size:38px}
+.ptclube{width:76px;height:76px;object-fit:contain;font-size:48px}
+.ptmini{position:absolute;right:-10px;bottom:-4px;width:34px;height:34px;object-fit:contain;background:#fff;border-radius:50%;padding:3px;font-size:18px}
+.pth{color:var(--gold);margin:16px 0 0}
+.ptfiltro{display:flex;align-items:center;gap:8px;font-weight:700}
+@keyframes ptbrilho{from{box-shadow:0 0 6px #ffd21f44}to{box-shadow:0 0 22px #ffd21faa}}
+#vsShow{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;overflow:hidden;background:radial-gradient(circle,#2a1070,#04030f 75%);padding:16px;animation:vsfundo .25s}
+.vsraios{position:absolute;inset:-60%;background:repeating-conic-gradient(#ffd21f14 0 9deg,transparent 9deg 18deg);animation:vsgira 18s linear infinite;pointer-events:none}
+.vstopo,.vsduelo,.vsacoes{position:relative;text-align:center}
+.vstopo h2{color:var(--gold);font-size:28px;text-shadow:0 0 18px #ff8a00;animation:vspop .6s .1s both}
+.vsduelo{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;width:100%;max-width:520px}
+.vsl.esq{animation:vsesq .7s .25s cubic-bezier(.2,1.4,.4,1) both}.vsl.dir{animation:vsdir .7s .25s cubic-bezier(.2,1.4,.4,1) both}
+.vsduelo .ptfoto{width:112px;height:112px;border-width:4px;font-size:56px;box-shadow:0 0 30px #ffd21f88}
+.vsduelo .ptmini{width:46px;height:46px}.vsduelo .ptl b{font-size:20px}
+.vsx{font-size:38px;font-weight:900;font-style:italic;color:#fff;text-shadow:0 0 16px var(--pink),0 0 34px var(--pink);animation:vspop .5s .75s both,vstreme .4s 1.25s 3}
+.vsacoes{display:flex;gap:8px}
+@keyframes vsfundo{from{opacity:0}}@keyframes vsgira{to{transform:rotate(360deg)}}
+@keyframes vsesq{from{transform:translateX(-120vw) rotate(-12deg)}}@keyframes vsdir{from{transform:translateX(120vw) rotate(12deg)}}
+@keyframes vspop{from{transform:scale(3);opacity:0}}@keyframes vstreme{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@media (prefers-reduced-motion: reduce){.vsraios{display:none}}
+</style>
 </body>
 </html>
