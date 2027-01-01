@@ -2557,7 +2557,7 @@ function renderParticipantsConfig(){
       <div class="act"><button class="tiny-btn" data-editpart="${p.id}">✏️</button><button class="tiny-btn" data-delpart="${p.id}">🗑️</button></div>
     </div>`;
   }).join('');
-  wrap.querySelectorAll('[data-foto]').forEach(b=> b.onclick=()=>escolherFoto(320, async d=>{ await editarParticipante(Number(b.dataset.foto),{foto:d}); await reloadState(); renderParticipantsConfig(); }));
+  wrap.querySelectorAll('[data-foto]').forEach(b=> b.onclick=()=>escolherFoto(800, async d=>{ await editarParticipante(Number(b.dataset.foto),{foto:d}); await reloadState(); renderParticipantsConfig(); }));
   wrap.querySelectorAll('[data-delpart]').forEach(b=> b.onclick=()=>removerParticipante(Number(b.dataset.delpart)));
   wrap.querySelectorAll('[data-editpart]').forEach(b=> b.onclick=()=>openEditParticipantModal(Number(b.dataset.editpart)));
   wrap.querySelectorAll('[data-linkteam]').forEach(b=> b.onclick=()=>openEditParticipantModal(Number(b.dataset.linkteam)));
@@ -3085,7 +3085,7 @@ function novosCampeoes(t){
 }
 const TACAS=[['liga','Liga das Américas'],['br','Copa Continental'],['sc','Rei da América'],['mundial','Mundial de Clubes'],['copa','Copa avulsa']];
 let fotoNova=null;
-document.getElementById('newParticipantFoto').onclick=()=>escolherFoto(320,d=>{ fotoNova=d; document.getElementById('newParticipantFoto').innerHTML=img(d,''); });
+document.getElementById('newParticipantFoto').onclick=()=>escolherFoto(800,d=>{ fotoNova=d; document.getElementById('newParticipantFoto').innerHTML=img(d,''); });
 function renderFotos(){ setTimeout(()=>{ const b=document.getElementById('fotosBox'); if(b&&!b.querySelector('#rOk')) renderFormato(b); });
   const sec=document.getElementById('view-config'); let box=document.getElementById('fotosBox');
   if(!box){ box=document.createElement('div'); box.id='fotosBox'; sec.prepend(box); }
@@ -3941,6 +3941,7 @@ function estadio(c,s){
 function quadroVS(c,s,j,cena,img){
   const passo=(ini,dur)=>Math.max(0,Math.min(1,(s-ini)/dur)), mola=p=>1+2.7*Math.pow(p-1,3)+1.7*Math.pow(p-1,2);
   const leve=false;
+  const esc_=c.canvas.width/VW; c.setTransform(esc_,0,0,esc_,0,0); c.imageSmoothingQuality='high';
   estadio(c,leve?0:s); if(leve){ c.fillStyle='#02030c99'; c.fillRect(0,0,VW,VH); }
   const txt=(t,x,y,tam,cor,max=VW-40,brilho)=>{ c.font=`800 ${tam}px Rajdhani, Inter, sans-serif`; c.textAlign='center'; c.textBaseline='middle'; c.fillStyle=cor; c.shadowColor=brilho||'#000c'; c.shadowBlur=brilho?26:10; c.fillText(t,x,y,max); c.shadowBlur=0; };
   const contido=(i,x,y,l)=>{ const k=Math.min(l/i.width,l/i.height); c.drawImage(i,x-i.width*k/2,y-i.height*k/2,i.width*k,i.height*k); };
@@ -3961,20 +3962,17 @@ function quadroVS(c,s,j,cena,img){
     c.globalAlpha=leve?passo(.2,.5)*apaga:apaga; c.save(); c.shadowColor='#ffd21f'; c.shadowBlur=leve?0:venceu?40+destaque*(50+Math.sin(s*7)*20):40; c.fillStyle='#211a5c'; c.beginPath(); c.arc(x,y,R,0,7); c.fill(); c.restore();
     const aro=()=>{ c.lineWidth=leve?5:9; c.strokeStyle=leve?'#8f7bff':'#ffd21f'; c.beginPath(); c.arc(x,y,R,0,7); c.stroke(); };
     const pos=cena.pos(l.clube);
+    /* clube no círculo grande; participante no menor */
+    c.fillStyle='#fff'; c.beginPath(); c.arc(x,y,R,0,7); c.fill(); aro();
+    if(m.escudo) contido(m.escudo,x,y,170); else txt('🛡️',x,y,120,'#000');
     if(l.nome){
-      c.save(); c.beginPath(); c.arc(x,y,R,0,7); c.clip();
-      if(m.foto){ const k=Math.max(2*R/m.foto.width,2*R/m.foto.height); c.drawImage(m.foto,x-m.foto.width*k/2,y-m.foto.height*k/2,m.foto.width*k,m.foto.height*k); } else txt(l.nome[0].toUpperCase(),x,y,130,'#fff');
-      c.restore(); aro();
-      c.fillStyle='#fff'; c.beginPath(); c.arc(x+d*86,y+100,58,0,7); c.fill();
-      if(m.escudo) contido(m.escudo,x+d*86,y+100,84); else txt('🛡️',x+d*86,y+100,56,'#000');
-      txt(l.nome,x,755,50,'#fff',320);
-      txt(l.clube+(pos?' · '+pos:''),x,812,34,'#00d4ff',330);
-    } else {
-      c.fillStyle='#fff'; c.beginPath(); c.arc(x,y,R,0,7); c.fill(); aro();
-      if(m.escudo) contido(m.escudo,x,y,170); else txt('🛡️',x,y,120,'#000');
-      txt(l.clube,x,755,46,'#fff',320);
-      txt('máquina'+(pos?' · '+pos:''),x,812,34,'#00d4ff',330);
+      const px=x+d*86, py=y+100;
+      c.save(); c.beginPath(); c.arc(px,py,58,0,7); c.fillStyle='#211a5c'; c.fill(); c.clip();
+      if(m.foto){ const k=Math.max(116/m.foto.width,116/m.foto.height); c.drawImage(m.foto,px-m.foto.width*k/2,py-m.foto.height*k/2,m.foto.width*k,m.foto.height*k); } else txt(l.nome[0].toUpperCase(),px,py,60,'#fff');
+      c.restore(); c.lineWidth=5; c.strokeStyle='#fff'; c.beginPath(); c.arc(px,py,58,0,7); c.stroke();
     }
+    txt(l.clube,x,755,46,'#fff',320);
+    txt((l.nome||'máquina')+(pos?' · '+pos:''),x,812,34,'#00d4ff',330);
     c.globalAlpha=1;
     if(!leve&&venceu&&destaque) txt('👑',x,y-R-28-(1-mola(destaque))*120,76,'#fff');
   });
@@ -3999,8 +3997,8 @@ async function mostrarVS(lista,i=0){
   if(i>=lista.length||document.getElementById('festa')) return;
   const j=lista[i], cena=j.cena, o=document.createElement('div'); o.id='vsShow';
   const mais_=i+1<lista.length;
-  o.innerHTML=`<canvas width="${VW}" height="${VH}" aria-label="${esc(cena.comp+' '+cena.fase+(j.feito?' resultado':'')+': '+(j.a.nome||j.a.clube)+' x '+(j.b.nome||j.b.clube))}"></canvas>
-  <div class="vsacoes">${lista.length>1?`<small>${i+1} de ${lista.length}</small>`:''}<button class="btn btn-grass" data-video>🎬 Criar vídeo</button><button class="btn btn-primary" data-prox>${mais_?'Próximo ▶':'Fechar'}</button>${mais_?'<button class="btn btn-ghost" data-pular>Pular</button>':''}</div>`;
+  o.innerHTML=`<canvas width="${VW*1.5}" height="${VH*1.5}" aria-label="${esc(cena.comp+' '+cena.fase+(j.feito?' resultado':'')+': '+(j.a.nome||j.a.clube)+' x '+(j.b.nome||j.b.clube))}"></canvas>
+  <div class="vsacoes">${lista.length>1?`<small>${i+1} de ${lista.length}</small>`:''}<button class="btn btn-grass" data-video>⬇️ Baixar vídeo</button><button class="btn btn-primary" data-prox>${mais_?'Próximo ▶':'Fechar'}</button>${mais_?'<button class="btn btn-ghost" data-pular>Pular</button>':''}</div>`;
   document.body.appendChild(o);
   const [taca,fa,ea,fb,eb]=await Promise.all([cena.taca,j.a.foto,j.a.escudo,j.b.foto,j.b.escudo].map(carregar));
   if(!o.isConnected) return;
@@ -4014,19 +4012,15 @@ async function mostrarVS(lista,i=0){
   o.querySelector('[data-prox]').onclick=seguir;
   const pular=o.querySelector('[data-pular]'); if(pular) pular.onclick=fecharVS;
   const baixar=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(video); a.download=video.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); showToast('Vídeo salvo nos downloads.'); };
-  const compartilhar=async()=>{
-    if(navigator.canShare&&navigator.canShare({files:[video]})){ try{ await navigator.share({files:[video]}); }catch(e){ if(e.name!=='AbortError') baixar(); } }
-    else baixar();
-  };
   bv.onclick=async()=>{
     clearTimeout(vsTimer);
-    if(video){ compartilhar(); return; }
+    if(video){ baixar(); return; }
     bv.disabled=true; cancelAnimationFrame(vsQuadro);
     try{
       const mp4=await gerarVideo((cv,t)=>{ if(!o.isConnected) throw new Error('fechado'); quadroVS(cv,t,j,cena,img); },7,p=>bv.textContent='⏳ Criando… '+p+'%');
       video=new File([mp4],j.feito?'resultado.mp4':'confronto.mp4',{type:'video/mp4'});
-      bv.textContent='📤 Compartilhar vídeo';
-    }catch(e){ if(!o.isConnected) return; console.error(e); bv.textContent='🎬 Criar vídeo'; showToast('Não foi possível criar o vídeo. Abra o app no Chrome atualizado.'); }
+      bv.textContent='⬇️ Baixar vídeo'; baixar();
+    }catch(e){ if(!o.isConnected) return; console.error(e); bv.textContent='⬇️ Baixar vídeo'; showToast('Não foi possível criar o vídeo. Abra o app no Chrome atualizado.'); }
     bv.disabled=false; rodar();
   };
 }
@@ -4088,15 +4082,19 @@ function montarMP4(quadros,avcC,w,h,fps){
 }
 /* desenha cada quadro e codifica, sem depender da velocidade do celular */
 async function gerarVideo(desenhar,segundos,progresso){
-  const fps=30, base={width:VW,height:VH,bitrate:4e6,framerate:fps,avc:{format:'avc'}};
+  const fps=30;
   let cfg=null;
-  if(window.VideoEncoder) for(const codec of ['avc1.42001f','avc1.42E01F','avc1.4d001f','avc1.64001f']){ try{ if((await VideoEncoder.isConfigSupported({...base,codec})).supported){ cfg={...base,codec}; break; } }catch(e){} }
+  /* tenta Full HD; se o aparelho não codificar, volta para 720p */
+  if(window.VideoEncoder) for(const [k,bitrate,codecs] of [[1.5,12e6,['avc1.640028','avc1.4d0028','avc1.420028']],[1,6e6,['avc1.64001f','avc1.4d001f','avc1.42E01F','avc1.42001f']]]){
+    for(const codec of codecs){ const tenta={codec,width:VW*k,height:VH*k,bitrate,framerate:fps,avc:{format:'avc'}}; try{ if((await VideoEncoder.isConfigSupported(tenta)).supported){ cfg=tenta; break; } }catch(e){} }
+    if(cfg) break;
+  }
   if(!cfg) throw new Error('sem suporte');
   const quadros=[]; let avcC=null, erro=null;
   const enc=new VideoEncoder({ output:(ch,meta)=>{ const d=meta?.decoderConfig?.description; if(d) avcC=new Uint8Array(ArrayBuffer.isView(d)?d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength):d.slice(0));
       const bytes=new Uint8Array(ch.byteLength); ch.copyTo(bytes); quadros.push({bytes,chave:ch.type==='key'}); }, error:e=>erro=e });
   enc.configure(cfg);
-  const tela=document.createElement('canvas'); tela.width=VW; tela.height=VH; const c=tela.getContext('2d'), total=segundos*fps;
+  const tela=document.createElement('canvas'); tela.width=cfg.width; tela.height=cfg.height; const c=tela.getContext('2d'), total=segundos*fps;
   for(let i=0;i<total;i++){
     desenhar(c,i/fps);
     const f=new VideoFrame(tela,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
@@ -4107,7 +4105,7 @@ async function gerarVideo(desenhar,segundos,progresso){
   }
   await enc.flush(); enc.close();
   if(erro||!avcC||!quadros.length) throw erro||new Error('vazio');
-  return montarMP4(quadros,avcC,VW,VH,fps);
+  return montarMP4(quadros,avcC,cfg.width,cfg.height,fps);
 }
 
 /* ---------------- anúncio do resultado assim que um confronto direto é salvo ---------------- */
