@@ -3870,7 +3870,7 @@ const gravarEu=v=>{ try{ localStorage.setItem(EU_KEY,v); }catch(e){} };
 
 /* todas as rodadas e fases da temporada, na ordem do calendário */
 function rodadasDe(t){
-  const K=datas(t.inicio,t.liga.length), L=[];
+  const K=datas(t.inicio,t.liga.length,t.ajustes), L=[];
   const add=(id,nome,data,jogos)=>{ jogos=jogos.filter(m=>m&&m.a!==null&&m.b!==null); if(jogos.length) L.push({id,nome,data:t.inicio?data:'',jogos}); };
   t.liga.forEach((r,i)=>add('l'+i,'Liga · Rodada '+(i+1),K.liga(i),r));
   const fase=n=>({8:'Oitavas',4:'Quartas',2:'Semifinal',1:'Final'})[n]||'Fase';
@@ -4083,11 +4083,10 @@ function montarMP4(quadros,avcC,w,h,fps){
 }
 /* desenha cada quadro e codifica, sem depender da velocidade do celular */
 async function gerarVideo(desenhar,segundos,progresso){
-  const fps=30;
-  let cfg=null;
-  /* tenta Full HD; se o aparelho não codificar, volta para 720p */
-  if(window.VideoEncoder) for(const [k,bitrate,codecs] of [[1.5,12e6,['avc1.640028','avc1.4d0028','avc1.420028']],[1,6e6,['avc1.64001f','avc1.4d001f','avc1.42E01F','avc1.42001f']]]){
-    for(const codec of codecs){ const tenta={codec,width:VW*k,height:VH*k,bitrate,framerate:fps,avc:{format:'avc'}}; try{ if((await VideoEncoder.isConfigSupported(tenta)).supported){ cfg=tenta; break; } }catch(e){} }
+  let cfg=null, fps=60;
+  /* do melhor para o mais leve: Full HD 60, Full HD 30, 720p 30 */
+  if(window.VideoEncoder) for(const [k,f,bitrate,codecs] of [[1.5,60,24e6,['avc1.64002a','avc1.4d002a','avc1.42002a']],[1.5,30,16e6,['avc1.640028','avc1.4d0028','avc1.420028']],[1,30,8e6,['avc1.64001f','avc1.4d001f','avc1.42E01F','avc1.42001f']]]){
+    for(const codec of codecs){ const tenta={codec,width:VW*k,height:VH*k,bitrate,framerate:f,avc:{format:'avc'}}; try{ if((await VideoEncoder.isConfigSupported(tenta)).supported){ cfg=tenta; fps=f; break; } }catch(e){} }
     if(cfg) break;
   }
   if(!cfg) throw new Error('sem suporte');
