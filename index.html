@@ -2900,7 +2900,7 @@ function marcarTemporadas(){
   });
 }
 const seta=d=>d>0?`<span class="mv up">▲${d}</span>`:d<0?`<span class="mv down">▼${-d}</span>`:'<span class="mv">=</span>';
-async function salvarTemp(){ if(bloqueado()) return; marcarTemporadas(); const atual=temp(); if(atual) novosCampeoes(atual); await dbPut('settings',{key:'temporadas',value:STATE.temporadas}); renderCamp(); if(atual){ perguntarDatas(atual); if(typeof anunciarResultados==='function') anunciarResultados(atual); } }
+async function salvarTemp(){ if(bloqueado()) return; marcarTemporadas(); const atual=temp(); if(atual) novosCampeoes(atual); await dbPut('settings',{key:'temporadas',value:STATE.temporadas}); renderCamp(); if(atual){ perguntarDatas(atual); if(typeof anunciarResultados==='function') memorizarResultados(); } }
 /* etapas na ordem do calendário, com a data atual de cada uma e se já terminou */
 function etapas(t){
   const K=datas(t.inicio,t.liga.length,t.ajustes), E=[];
@@ -3940,7 +3940,7 @@ function estadio(c,s){
 }
 function quadroVS(c,s,j,cena,img){
   const passo=(ini,dur)=>Math.max(0,Math.min(1,(s-ini)/dur)), mola=p=>1+2.7*Math.pow(p-1,3)+1.7*Math.pow(p-1,2);
-  const leve=!forte(j);
+  const leve=false;
   estadio(c,leve?0:s); if(leve){ c.fillStyle='#02030c99'; c.fillRect(0,0,VW,VH); }
   const txt=(t,x,y,tam,cor,max=VW-40,brilho)=>{ c.font=`800 ${tam}px Rajdhani, Inter, sans-serif`; c.textAlign='center'; c.textBaseline='middle'; c.fillStyle=cor; c.shadowColor=brilho||'#000c'; c.shadowBlur=brilho?26:10; c.fillText(t,x,y,max); c.shadowBlur=0; };
   const contido=(i,x,y,l)=>{ const k=Math.min(l/i.width,l/i.height); c.drawImage(i,x-i.width*k/2,y-i.height*k/2,i.width*k,i.height*k); };
@@ -3950,7 +3950,7 @@ function quadroVS(c,s,j,cena,img){
   if(img.taca) contido(img.taca,ini+48,158,116);
   txt(nome,ini+(img.taca?110:0)+larg/2,158,52,'#fff',larg);
   if(cena.fase) txt(cena.fase,VW/2,244,38,'#c9c6ff');
-  if(leve) txt(j.feito?'RESULTADO':'JOGO DA RODADA',VW/2,330,42,'#c9c6ff',680); else txt(j.feito?'🏁 FIM DE JOGO':selo(j),VW/2,330,60,'#ffd21f',680,'#ff8a00');
+  if(!forte(j)) txt(j.feito?'RESULTADO':'JOGO DA RODADA',VW/2,330,42,'#c9c6ff',680); else txt(j.feito?'🏁 FIM DE JOGO':selo(j),VW/2,330,60,'#ffd21f',680,'#ff8a00');
   const ganhou=!j.feito?'':j.m.g>j.m.h?j.m.a:j.m.h>j.m.g?j.m.b:j.m.v||'', destaque=passo(1.7,.5);
   c.globalAlpha=1;
   /* os dois lados entram voando */
@@ -4039,31 +4039,32 @@ function renderPart(entrou){
   const nomes=[...new Set(t.equipes.map(e=>e.ex||info(t,e.n).pNome).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   let eu=nk(lerEu()); if(!nomes.some(n=>nk(n)===eu)) eu='';
   const meuOuGente=j=>eu?temEu(j,eu):!!(j.a.nome||j.b.nome);
-  const atual=R.find(r=>r.jogos.some(j=>!j.feito&&meuOuGente(j)))||R.find(r=>r.jogos.some(j=>!j.feito))||R[R.length-1];
-  const r=R.find(x=>x.id===ptRod)||atual;
+  const Rv=eu?R.filter(r=>r.jogos.some(j=>temEu(j,eu))):R;
+  const atual=Rv.find(r=>r.jogos.some(j=>!j.feito&&meuOuGente(j)))||Rv.find(r=>r.jogos.some(j=>!j.feito))||Rv[Rv.length-1];
+  const r=Rv.find(x=>x.id===ptRod)||atual;
   const temporadas=STATE.temporadas||[];
   const peso=j=>(temEu(j,eu)?0:2)+(forte(j)?0:1);
   const daRodada=r?r.jogos.filter(j=>j.a.nome||j.b.nome).sort((a,b)=>peso(a)-peso(b)):[];
-  const diretos=daRodada.filter(forte);
+  const visiveis=eu?daRodada.filter(j=>temEu(j,eu)):daRodada;
   const jogando=new Set(daRodada.flatMap(j=>[nk(j.a.nome),nk(j.b.nome)]));
   const fora=nomes.filter(n=>!jogando.has(nk(n)));
-  const hist=R.slice().reverse().map(x=>({x,l:x.jogos.filter(j=>j.feito&&(ptSoDiretos?forte(j):(j.a.nome||j.b.nome))).sort((a,b)=>forte(b)-forte(a))})).filter(h=>h.l.length);
+  const hist=R.slice().reverse().map(x=>({x,l:x.jogos.filter(j=>j.feito&&(!eu||temEu(j,eu))&&(ptSoDiretos?forte(j):(j.a.nome||j.b.nome))).sort((a,b)=>forte(b)-forte(a))})).filter(h=>h.l.length);
   el.innerHTML=`<div class="section-title"><h2>👥 Participante</h2></div>
   ${temporadas.length>1?`<select id="ptTemp" class="ptsel">${temporadas.map(x=>`<option value="${x.id}" ${x.id===t.id?'selected':''}>Temporada ${x.num?String(x.num).padStart(2,'0')+' · ':''}${x.ano}</option>`).join('')}</select>`:''}
   <select id="ptEu" class="ptsel" aria-label="Quem é você"><option value="">👤 Quem é você? (ver todos)</option>${nomes.map(n=>`<option ${nk(n)===eu?'selected':''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
-  ${r?`<select id="ptRodada" class="ptsel" aria-label="Rodada">${R.map(x=>`<option value="${x.id}" ${x.id===r.id?'selected':''}>${x.nome}${x.data?' · '+br(x.data):''}${x===atual?' (atual)':''}</option>`).join('')}</select>
-  ${diretos.length?'<button class="btn btn-block" id="ptRever">▶ Rever destaque dos confrontos</button>':''}
-  ${daRodada.map(j=>cardPT(j,eu)).join('')||'<div class="card">Nenhum participante joga nesta rodada.</div>'}
-  ${fora.length&&daRodada.length?`<div class="card"><small>Sem jogo nesta rodada: ${fora.map(esc).join(', ')}</small></div>`:''}`:'<div class="card">Nenhum jogo gerado.</div>'}
+  ${r?`<select id="ptRodada" class="ptsel" aria-label="Rodada">${Rv.map(x=>`<option value="${x.id}" ${x.id===r.id?'selected':''}>${x.nome}${x.data?' · '+br(x.data):''}${x===atual?' (atual)':''}</option>`).join('')}</select>
+  ${visiveis.length?'<button class="btn btn-block" id="ptRever">▶ Rever destaque da rodada</button>':''}
+  ${visiveis.map(j=>cardPT(j,eu)).join('')||'<div class="card">Nenhum participante joga nesta rodada.</div>'}
+  ${!eu&&fora.length&&daRodada.length?`<div class="card"><small>Sem jogo nesta rodada: ${fora.map(esc).join(', ')}</small></div>`:''}`:'<div class="card">Nenhum jogo gerado.</div>'}
   <div class="section-title"><h2>📜 Histórico de resultados</h2></div>
   <label class="ptfiltro"><input type="checkbox" id="ptDir" ${ptSoDiretos?'checked':''}> Só os destaques</label>
   ${hist.map(h=>`<h4 class="pth">${h.x.nome}</h4>${h.l.map(j=>cardPT(j,eu)).join('')}`).join('')||'<div class="card">Nenhum resultado ainda.</div>'}`;
   const q=id=>el.querySelector('#'+id);
-  const destacar=()=>{ if(diretos.length) mostrarVS(diretos.map(j=>({...j,cena:cenaDe(t,r)}))); };
+  const destacar=()=>{ if(visiveis.length) mostrarVS(visiveis.map(j=>({...j,cena:cenaDe(t,r)}))); };
   el.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>{ const [rid,clube]=b.dataset.res.split('|'), x=R.find(z=>z.id===rid), j=x.jogos.find(z=>z.a.clube===clube); mostrarVS([{...j,cena:cenaDe(t,x)}]); });
-  if(q('ptTemp')) q('ptTemp').onchange=e=>{ campId=Number(e.target.value); renderPart(true); };
-  q('ptEu').onchange=e=>{ gravarEu(e.target.value); renderPart(true); };
-  if(q('ptRodada')) q('ptRodada').onchange=e=>{ ptRod=e.target.value; renderPart(false); const b=el.querySelector('#ptRever'); if(b) b.click(); };
+  if(q('ptTemp')) q('ptTemp').onchange=e=>{ campId=Number(e.target.value); ptRod=null; renderPart(false); };
+  q('ptEu').onchange=e=>{ gravarEu(e.target.value); ptRod=null; renderPart(false); };
+  if(q('ptRodada')) q('ptRodada').onchange=e=>{ ptRod=e.target.value; renderPart(false); };
   if(q('ptRever')) q('ptRever').onclick=destacar;
   q('ptDir').onchange=e=>{ ptSoDiretos=e.target.checked; const y=window.scrollY; renderPart(false); window.scrollTo(0,y); };
   if(entrou) destacar();
