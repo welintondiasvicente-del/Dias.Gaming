@@ -766,6 +766,7 @@ async function reloadState(){
   STATE.modelos = (await dbGet('settings','modelos'))?.value || [];
   STATE.tacas = (await dbGet('settings','tacas'))?.value || {};
   STATE.reg = (await dbGet('settings','reg'))?.value || null;
+  STATE.julg = (await dbGet('settings','julgamentos'))?.value || [];
   STATE.pin = (await dbGet('settings','pin'))?.value || null;
   STATE.temporadas = (await dbGet('settings','temporadas'))?.value || [];
   STATE.temporadas.forEach(t=>{ if(/^(brasileir[aã]o|campeonato)( \d{4})?$/i.test(t.nome.trim())) t.nome='Liga das Américas'; });
@@ -2664,7 +2665,7 @@ document.getElementById('btnSaveCfg').addEventListener('click', async ()=>{
   renderLobby();
 });
 document.getElementById('btnExport').addEventListener('click', async ()=>{
-  const data = { participantes:STATE.participantes, times:STATE.times, rodadas:STATE.rodadas, partidas:STATE.partidas, copas:STATE.copas, modelos:STATE.modelos, temporadas:STATE.temporadas, tacas:STATE.tacas, reg:STATE.reg, pin:STATE.pin, settings:STATE.settings, exportedAt:new Date().toISOString() };
+  const data = { participantes:STATE.participantes, times:STATE.times, rodadas:STATE.rodadas, partidas:STATE.partidas, copas:STATE.copas, modelos:STATE.modelos, temporadas:STATE.temporadas, tacas:STATE.tacas, reg:STATE.reg, julg:STATE.julg, pin:STATE.pin, settings:STATE.settings, exportedAt:new Date().toISOString() };
   const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href=url; a.download='odias-efootball-backup.json'; a.click();
@@ -2682,6 +2683,7 @@ document.getElementById('importBackupInput').addEventListener('change', async (e
     await dbPut('settings', {key:'temporadas', value:data.temporadas||[]});
     await dbPut('settings', {key:'tacas', value:data.tacas||{}});
     if(data.reg) await dbPut('settings', {key:'reg', value:data.reg});
+    await dbPut('settings', {key:'julgamentos', value:data.julg||[]});
     if(data.pin) await dbPut('settings', {key:'pin', value:data.pin});
     await dbClear('participantes'); await dbClear('times'); await dbClear('rodadas'); await dbClear('partidas'); await dbClear('settings');
     for(const p of data.participantes||[]) await dbPut('participantes', p);
@@ -2720,7 +2722,7 @@ function gravarMarca(v){ try{ localStorage.setItem(PUB_KEY, v); }catch(e){} }
 
 document.getElementById('btnPublish').addEventListener('click', async ()=>{
   await reloadState();
-  const data = { publicadoEm:new Date().toISOString(), settings:STATE.settings, modelos:STATE.modelos, temporadas:STATE.temporadas, tacas:STATE.tacas, reg:STATE.reg, pin:STATE.pin };
+  const data = { publicadoEm:new Date().toISOString(), settings:STATE.settings, modelos:STATE.modelos, temporadas:STATE.temporadas, tacas:STATE.tacas, reg:STATE.reg, julg:STATE.julg, pin:STATE.pin };
   STORES.forEach(k=> data[k]=STATE[k]);
   const url = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
   const a = document.createElement('a'); a.href=url; a.download='dados.json';
@@ -2748,6 +2750,7 @@ async function sincronizarPublicados(){
       t.objectStore('settings').put({key:'temporadas', value:data.temporadas||[]});
       t.objectStore('settings').put({key:'tacas', value:data.tacas||{}});
       if(data.reg) t.objectStore('settings').put({key:'reg', value:data.reg});
+      t.objectStore('settings').put({key:'julgamentos', value:data.julg||[]});
       if(data.pin) t.objectStore('settings').put({key:'pin', value:data.pin});
     });
     gravarMarca(data.publicadoEm);
@@ -2906,6 +2909,8 @@ function somar(nomes,jogos){
 /* critérios: pontos, vitórias, SG, gols marcados, confronto direto, sorteio */
 function tabela(nomes,rodadas){
   const jogos=rodadas.flat(), lista=Object.values(somar(nomes,jogos));
+  const dona=(STATE.temporadas||[]).find(z=>z.liga===rodadas);
+  if(dona) (STATE.julg||[]).forEach(j=>{ const x=j.pontos&&!j.anulada&&j.sid===dona.id&&lista.find(y=>y.n===j.clube); if(x) x.p-=j.pontos; });
   const geral=(a,b)=>b.p-a.p||b.v-a.v||b.sg-a.sg||b.gp-a.gp;
   const semente=jogos.map(m=>m.a+'>'+m.b).join('|');
   lista.sort(geral);
@@ -2993,6 +2998,7 @@ function confirmarJogo(m,r,inv,duvida){
 /* ---------------- FOTOS, ESCUDOS E FESTA DO CAMPEÃO ---------------- */
 const nk=x=>(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
 function info(t,n){
+  if(t&&t.equipes.find(e=>e.n===n)?.elim) return {time:info(null,n).time,part:null,pNome:''};
   const time=STATE.times.find(x=>nk(x.nome)===nk(n)||(x.nomeAlternativo&&nk(x.nomeAlternativo)===nk(n)));
   const p=nk(t&&t.equipes.find(e=>e.n===n)?.p), P=STATE.participantes;
   const lig=time?P.filter(x=>(x.timesIds||[]).includes(time.id)):[];
@@ -3308,14 +3314,15 @@ function renderCamp(){
   const el=document.getElementById('view-camp'), t=temp(), acoes=[];
   const bt=(txt,fn,cls='')=>{ acoes.push(fn); return `<button class="btn btn-block ${cls} ${txt.startsWith('🎉')?'':'edit'}" data-ac="${acoes.length-1}" style="margin:6px 0">${txt}</button>`; };
   const jg=[];
-  const card=(m,ko,fim)=>{ if(m.b===null||m.a===null) return `<div class="card cj">${rotulo(t,m.a??m.b)} avança (folga)</div>`;
+  const card=(m,ko,fim)=>{ fim=fim||!!m.pun; if(m.b===null||m.a===null) return `<div class="card cj">${rotulo(t,m.a??m.b)} avança (folga)</div>`;
     const i=jg.push(m)-1, emp=ko&&m.g!==null&&m.g===m.h;
-    return `<div class="card cj">${ladoJogo(t,m.a)}<input type="number" min="0" inputmode="numeric" enterkeyhint="next" ${fim?'disabled':''} data-j="${i}" data-k="g" value="${m.g??''}"><b>x</b><input type="number" min="0" inputmode="numeric" enterkeyhint="done" ${fim?'disabled':''} data-j="${i}" data-k="h" value="${m.h??''}">${ladoJogo(t,m.b)}${emp?`<select data-j="${i}" data-k="v"><option value="">Vencedor nos pênaltis…</option>${[m.a,m.b].map(n=>`<option ${m.v===n?'selected':''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select>`:''}${fim?'':`<button class="btn btn-sm cjf" data-pr="${i}">📸 Ler print</button><button class="btn btn-sm cjf" data-sim="${i}" data-ko="${ko?1:0}">🎲 Gerar placar</button>`}${m.sim&&m.g!==null?'<small class="cjf">🎲 Placar gerado</small>':''}${m.s?`<details class="cjf"><summary>📊 Estatísticas</summary><table class="ct st">${linhasStats(m.s)}</table></details>`:''}</div>`; };
+    return `<div class="card cj">${ladoJogo(t,m.a)}<input type="number" min="0" inputmode="numeric" enterkeyhint="next" ${fim?'disabled':''} data-j="${i}" data-k="g" value="${m.g??''}"><b>x</b><input type="number" min="0" inputmode="numeric" enterkeyhint="done" ${fim?'disabled':''} data-j="${i}" data-k="h" value="${m.h??''}">${ladoJogo(t,m.b)}${emp?`<select data-j="${i}" data-k="v"><option value="">Vencedor nos pênaltis…</option>${[m.a,m.b].map(n=>`<option ${m.v===n?'selected':''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select>`:''}${fim?'':`<button class="btn btn-sm cjf" data-pr="${i}">📸 Ler print</button><button class="btn btn-sm cjf" data-sim="${i}" data-ko="${ko?1:0}">🎲 Gerar placar</button>`}${m.pun?'<small class="cjf">⚖️ Decisão disciplinar</small>':''}${m.sim&&m.g!==null?'<small class="cjf">🎲 Placar gerado</small>':''}${m.s?`<details class="cjf"><summary>📊 Estatísticas</summary><table class="ct st">${linhasStats(m.s)}</table></details>`:''}</div>`; };
   const classif=(nomes,R,zona,delta={})=>`<div class="card tbl"><table class="ct"><tr>${['#','Equipe','P','J','V','E','D','GP','GC','SG'].map(c=>`<th>${c}</th>`).join('')}</tr>${tabela(nomes,R).map((x,i)=>`<tr class="${zona?zona(i):''}"><td>${i+1}º${seta(delta[x.n]||0)}</td><td>${celEquipe(t,x.n)}</td><td><b>${x.p}</b></td>${[x.j,x.v,x.e,x.d,x.gp,x.gc,x.sg].map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</table></div>`;
   const titulo=x=>`<div class="section-title"><h2>${x}</h2></div>`;
   const campeao=n=>n?`<div class="card" style="text-align:center;font-size:20px">🏆 Campeão: ${rotulo(t,n)}</div>`:'';
   let h='';
-  if(campAba==='reg'){ h=telaRegulamento(); }
+  if(telas[campAba]){ h=telas[campAba](); }
+  else if(campAba==='reg'){ h=telaRegulamento(); }
   else if(!t&&bloqueado()){ h='<div class="card">Aguardando a publicação dos dados.</div>'; } else if(campAba==='criar'||(!t&&campAba!=='amis')){
     const P=proximaTemporada(), nn=String(P.num).padStart(2,'0');
     const u=temporadasNovas().slice(-1)[0], troca=u&&u.fim;
@@ -3370,6 +3377,7 @@ function renderCamp(){
   }
   const lista=STATE.temporadas||[];
   el.innerHTML=`${lista.length?`<select id="cSel">${lista.map(x=>`<option value="${x.id}" ${t&&x.id===t.id?'selected':''}>Temporada ${x.num?String(x.num).padStart(2,'0')+' · ':''}${x.ano}</option>`).join('')}</select>`:''}${h}`;
+  telasLigar();
   const comTaca=t&&['liga','br','sc','mundial'].includes(campAba);
   el.classList.toggle('com-taca',!!comTaca);
   if(comTaca) el.insertAdjacentHTML('beforeend',`<div class="taca-flut" aria-hidden="true">${STATE.tacas[campAba]?img(STATE.tacas[campAba],''):'<span>🏆</span>'}</div>`);
@@ -3662,5 +3670,96 @@ document.getElementById('bSimTudo').onclick=()=>simular().catch(e=>{ openModal(`
 .pcard{margin:8px 0;padding:10px}.detalhe{display:none}.pcard.aberto .detalhe{display:block}
 .pver{font-style:normal;font-size:12px;font-weight:800;color:var(--gold);margin-top:4px}.pver::after{content:"▼ Ver estatísticas"}.pcard.aberto .pver::after{content:"▲ Ocultar"}
 </style>
+<script>
+/* ---------------- CARTILHAS, JULGAMENTO E JOGOS VENCIDOS ---------------- */
+const secao=(tit,itens)=>`<div class="card regra"><h3>${tit}</h3><ul>${itens.map(x=>`<li>${x}</li>`).join('')}</ul></div>`;
+const telas={
+regras:()=>'<div class="section-title"><h2>Cartilha 01 · Regras oficiais</h2></div>'
+ +secao('1. Objetivo',['Padrões para as partidas, com organização e igualdade de condições.'])
+ +secao('2. Configuração oficial',['Partida de 8 minutos.','5 substituições em 3 paradas.','Condição dos jogadores: normal. Lesões: ativadas.','Prorrogação: desativada. Dificuldade da máquina: Lenda.','Mando de campo conforme a tabela.'])
+ +secao('3. Partidas entre participantes',['O mandante cria a sala e informa o número.','O visitante entra e confirma que é visitante.','Ambos conferem a configuração; havendo divergência, não começa.','Quem criou a sala envia as comprovações.'])
+ +secao('4. Partidas contra a máquina',['O participante inicia a partida, respeitando mando e configuração, e envia os registros.'])
+ +secao('5. Empates',['Liga das Américas: o empate vale.','Continental, Rei da América e eliminatórias do Mundial: direto nos pênaltis.','Não há prorrogação.'])
+ +secao('6. Comprovação',['Prints com placar final, equipes e estatísticas (mais de um, se preciso).','O resultado vale após validação do ADM.'])
+ +secao('7. Antecipação',['Contra a máquina: avisando o ADM e comprovando.','Entre participantes: acordo dos dois e aviso ao ADM.'])
+ +secao('8. Responsabilidades',['Participante: cumprir regras e prazos, comprovar e comunicar problemas.','ADM: validar resultados e analisar ocorrências.','App: registrar resultados, classificação, estatísticas e calendário.','O desconhecimento das regras não justifica o descumprimento.']),
+integ:()=>{ const L=STATE.julg||[]; return '<div class="section-title"><h2>Cartilha 02 · Integridade e antifraude</h2></div>'
+ +secao('1. Prazo',['O limite de cada jogo é a data da rodada ou fase. É permitido antecipar.','No grupo do WhatsApp, envie o print do início com a mensagem <b>iniciada</b>.','Em até 16 minutos, envie o print final e as estatísticas com a mensagem <b>finalizada</b>.'])
+ +secao('2. Repetição',['É proibido repetir partida para mudar o resultado.','A primeira partida vale. Repetir só com autorização do ADM.'])
+ +secao('3. Desconexão',['Comunique imediatamente no grupo.','Contra a máquina: o resultado é simulado.','Entre participantes: se um cair, o adversário vence por 3×0.','Se os dois caírem, a partida é repetida.'])
+ +secao('4. Jogo não realizado',['Passada a data sem justificativa, o placar é simulado.','Problemas informados seguem o item 3.'])
+ +secao('5. Fraude',['Proibido adulterar prints, informar placar falso, omitir informações, repetir sem autorização ou buscar vantagem irregular.','O acusado tem direito de se justificar antes da decisão.'])
+ +secao('6. Penalidades',['Leve, ligada a uma partida: ela é anulada e o adversário vence por 3×0.','Leve, sem partida: perda de 3 pontos na Liga.','Grave: além da pena, o participante é eliminado da temporada. O clube segue com a máquina.','A reincidência zera a cada temporada, mas fica no histórico. Segunda infração é tratada como grave.'])
+ +secao('7. Julgamento',['O ADM analisa prints, horários e mensagens do grupo.','Se o ADM for suspeito, um participante é sorteado para julgar. O ADM segue organizando.','Jogar é competir. Respeitar as regras é fazer parte.'])
+ +'<div class="section-title"><h2>Decisões</h2></div>'+(L.slice().reverse().map(j=>`<div class="card"><b>${esc(j.nome)}</b> · ${esc(j.temp)}<br>${j.jogo?esc(j.jogo)+'<br>':''}<b>${{nada:'✅ Irregularidade não encontrada',leve:'⚠️ Punição leve',grave:'⛔ Punição grave: eliminado'}[j.veredito]}</b>${j.anulada?' (anulada)':''}<p>Acusação: ${esc(j.acusacao)}</p><p>Justificativa: ${esc(j.defesa||'—')}</p><small>Julgado por ${esc(j.juiz)}</small>${!bloqueado()&&!j.anulada&&j.veredito!=='nada'?`<button class="btn btn-block btn-danger" data-anular="${j.id}">Anular decisão</button>`:''}</div>`).join('')||'<div class="card">Nenhum julgamento.</div>'); },
+julg:()=>{ const t=temp(); if(bloqueado()) return '<div class="card">Acesso do organizador.</div>'; if(!t) return '<div class="card">Inicie uma temporada.</div>';
+ const ps=t.equipes.filter(e=>info(t,e.n).pNome);
+ return `<div class="section-title"><h2>⚖️ Novo julgamento</h2></div><div class="card"><div class="field"><label>Participante</label><select id="jP">${ps.map(e=>`<option value="${esc(e.n)}">${esc(info(t,e.n).pNome)} · ${esc(e.n)}</option>`).join('')}</select></div>
+ <div class="field"><label>Partida relacionada</label><select id="jJ"></select></div><div class="field"><label>Acusação e evidências (prints, horários)</label><textarea id="jA" rows="4"></textarea></div><div class="field"><label>Justificativa do participante</label><textarea id="jD" rows="3"></textarea></div>
+ <div class="field"><label>Julgador</label><input id="jZ" value="ADM"></div><button class="btn btn-block" id="jS">🎲 Sortear julgador</button>
+ <div class="field"><label>Decisão</label><select id="jV"><option value="nada">Irregularidade não encontrada</option><option value="leve">Leve</option><option value="grave">Grave (elimina da temporada)</option></select></div><p id="jR"></p><button class="btn btn-primary btn-block" id="jOk">Registrar decisão</button></div>`; }
+};
+function partidasDe(t){
+  const l=t.liga.flatMap((r,i)=>r.map(m=>({m,c:'liga',rot:'Liga · rodada '+(i+1)})));
+  const copa=(c,k,nome)=>{ if(!c) return; (c.grupos||[]).forEach(g=>g.r.flat().forEach(m=>l.push({m,c:k,rot:nome+' · grupos'}))); (c.ko||[]).flat().forEach(m=>l.push({m,c:k,rot:nome})); };
+  copa(t.br,'br','Continental'); if(t.sc) l.push({m:t.sc,c:'sc',rot:'Rei da América'}); copa(t.mundial,'mundial','Mundial');
+  return l.filter(x=>x.m.a!==null&&x.m.b!==null);
+}
+const gravarJulg=()=>dbPut('settings',{key:'julgamentos',value:STATE.julg});
+/* mudou resultado da Liga já encerrada: oferece refazer a Continental */
+function revisarCopas(t){
+  if(!t.fim||!t.br) return;
+  const novos=tabela(t.equipes.map(e=>e.n),t.liga).slice(1,t.contAte||9).map(x=>x.n), atuais=t.br.ko[0].flatMap(m=>[m.a,m.b]);
+  if(novos.every(n=>atuais.includes(n))) return;
+  if(confirm('A classificação mudou. Refazer a Copa Continental?')){ t.br={grupos:null,ko:chave(novos)}; t.sc=null; }
+}
+function telasLigar(){
+  const t=temp(), el=document.getElementById('view-camp'), q=id=>el.querySelector('#'+id);
+  el.querySelectorAll('[data-anular]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('Anular esta decisão?')) return;
+    const j=STATE.julg.find(x=>x.id===Number(b.dataset.anular)), s=STATE.temporadas.find(x=>x.id===j.sid);
+    if(s){ const p=j.par&&partidasDe(s).find(x=>x.c===j.par.c&&x.m.pun===j.id); if(p){ Object.assign(p.m,p.m.orig); delete p.m.orig; delete p.m.pun; }
+      const e=s.equipes.find(x=>x.n===j.clube); if(j.veredito==='grave'&&e){ e.p=e.ex||''; delete e.elim; } }
+    j.anulada=true; await gravarJulg(); if(s) revisarCopas(s); await salvarTemp();
+  });
+  if(!q('jP')) return;
+  let jogos=[];
+  const infr=()=>(STATE.julg||[]).filter(j=>j.sid===t.id&&j.nome===info(t,q('jP').value).pNome&&j.veredito!=='nada'&&!j.anulada).length;
+  const listar=()=>{ const n=q('jP').value; jogos=partidasDe(t).filter(x=>(x.m.a===n||x.m.b===n)&&x.m.g!==null&&x.m.h!==null&&!x.m.pun);
+    q('jJ').innerHTML='<option value="">Nenhuma (não é sobre partida)</option>'+jogos.map((x,i)=>`<option value="${i}">${x.rot}: ${esc(x.m.a)} ${x.m.g} x ${x.m.h} ${esc(x.m.b)}</option>`).join('');
+    q('jR').textContent=infr()?'⚠️ Reincidente nesta temporada: a pena indicada é grave.':''; if(infr()) q('jV').value='grave'; };
+  q('jP').onchange=listar; listar();
+  q('jS').onclick=()=>{ const acusado=nk(info(t,q('jP').value).pNome), l=t.equipes.map(e=>info(t,e.n).pNome).filter(n=>n&&nk(n)!==acusado); if(!l.length){ showToast('Não há outro participante.'); return; } q('jZ').value=embaralha(l)[0]; };
+  q('jOk').onclick=async()=>{
+    const clube=q('jP').value, e=t.equipes.find(x=>x.n===clube), x=q('jJ').value===''?null:jogos[q('jJ').value], v=q('jV').value;
+    if(!q('jA').value.trim()){ showToast('Descreva a acusação.'); return; }
+    if(!confirm('Registrar a decisão?')) return;
+    const j={id:Date.now(),sid:t.id,temp:t.num?'Temporada '+String(t.num).padStart(2,'0'):String(t.ano),nome:info(t,clube).pNome,clube,par:x&&{c:x.c},jogo:x?`${x.rot}: ${x.m.a} x ${x.m.b}`:'',acusacao:q('jA').value.trim(),defesa:q('jD').value.trim(),juiz:q('jZ').value.trim()||'ADM',veredito:v};
+    if(v!=='nada'){
+      if(x){ const m=x.m, casa=m.a===clube; m.orig={g:m.g,h:m.h,v:m.v,s:m.s,sim:m.sim}; Object.assign(m,{g:casa?0:3,h:casa?3:0,v:null,s:undefined,sim:false,pun:j.id}); }
+      else j.pontos=3;
+      if(v==='grave'){ e.ex=j.nome; e.p=''; e.elim=true; }
+    }
+    STATE.julg=[...(STATE.julg||[]),j]; await gravarJulg(); revisarCopas(t); await salvarTemp(); switchView('integ');
+  };
+}
+async function simularVencidos(){
+  const t=temporadasNovas().slice(-1)[0]; if(!t||bloqueado()) return;
+  const hoje=new Date().toLocaleDateString('en-CA'), K=datas(t.inicio,t.liga.length), l=[];
+  t.liga.forEach((r,i)=>{ if(K.liga(i)<hoje) r.forEach(m=>l.push([m,false])); });
+  if(t.br) t.br.ko.forEach(r=>{ if(K.cont[r.length===4?0:r.length===2?1:2]<hoje) r.forEach(m=>l.push([m,true])); });
+  if(t.sc&&K.rei<hoje) l.push([t.sc,true]);
+  if(t.mundial){ (t.mundial.grupos||[]).forEach(g=>g.r.forEach((r,i)=>{ if(K.grupos[i][1]<hoje) r.forEach(m=>l.push([m,false])); })); (t.mundial.ko||[]).forEach(r=>{ if((r.length===4?K.qf[1]:r.length===2?K.sf[1]:K.final)<hoje) r.forEach(m=>l.push([m,true])); }); }
+  const v=l.filter(([m])=>m.a!==null&&m.b!==null&&(m.g===null||m.h===null));
+  if(!v.length||!confirm(v.length+' jogo(s) passaram da data sem resultado. Simular agora?')) return;
+  v.forEach(([m,mata])=>aplicarPlacar(t,m,mata)); campId=t.id; await salvarTemp(); showToast(v.length+' placar(es) simulado(s).');
+}
+(()=>{
+  const l0=lembrar; lembrar=v=>{ l0(v); if(v) setTimeout(simularVencidos,900); };
+  ABAS_TEMP.push('regras','integ','julg'); RESTRITAS.push('julg');
+  MENU_MAIS.unshift(['regras','📘 Regras Oficiais'],['integ','🛡️ Integridade'],['julg','⚖️ Julgamento']);
+})();
+</script>
+<style>#view-camp textarea{font:inherit}</style>
 </body>
 </html>
