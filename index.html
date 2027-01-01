@@ -783,6 +783,7 @@ async function reloadState(){
   STATE.pin = (await dbGet('settings','pin'))?.value || null;
   STATE.temporadas = (await dbGet('settings','temporadas'))?.value || [];
   STATE.temporadas.forEach(t=>{ if(/^(brasileir[aã]o|campeonato)( \d{4})?$/i.test(t.nome.trim())) t.nome='Liga das Américas'; });
+  if(typeof memorizarResultados==='function') memorizarResultados();
 }
 
 /* ---------------- HELPERS GERAIS ---------------- */
@@ -2899,7 +2900,7 @@ function marcarTemporadas(){
   });
 }
 const seta=d=>d>0?`<span class="mv up">▲${d}</span>`:d<0?`<span class="mv down">▼${-d}</span>`:'<span class="mv">=</span>';
-async function salvarTemp(){ if(bloqueado()) return; marcarTemporadas(); const atual=temp(); if(atual) novosCampeoes(atual); await dbPut('settings',{key:'temporadas',value:STATE.temporadas}); renderCamp(); if(atual) perguntarDatas(atual); }
+async function salvarTemp(){ if(bloqueado()) return; marcarTemporadas(); const atual=temp(); if(atual) novosCampeoes(atual); await dbPut('settings',{key:'temporadas',value:STATE.temporadas}); renderCamp(); if(atual){ perguntarDatas(atual); if(typeof anunciarResultados==='function') anunciarResultados(atual); } }
 /* etapas na ordem do calendário, com a data atual de cada uma e se já terminou */
 function etapas(t){
   const K=datas(t.inicio,t.liga.length,t.ajustes), E=[];
@@ -3795,7 +3796,7 @@ function telasLigar(){
     const j=STATE.julg.find(x=>x.id===Number(b.dataset.anular)), s=STATE.temporadas.find(x=>x.id===j.sid);
     if(s){ const p=j.par&&partidasDe(s).find(x=>x.c===j.par.c&&x.m.pun===j.id); if(p){ Object.assign(p.m,p.m.orig); delete p.m.orig; delete p.m.pun; }
       const e=s.equipes.find(x=>x.n===j.clube); if(j.veredito==='grave'&&e){ e.p=e.ex||''; delete e.elim; } }
-    j.anulada=true; await gravarJulg(); if(s) revisarCopas(s); await salvarTemp();
+    j.anulada=true; await gravarJulg(); if(s) revisarCopas(s); memorizarResultados(); await salvarTemp();
   });
   el.querySelectorAll('[data-jaba]').forEach(b=>b.onclick=()=>{ julgAba=b.dataset.jaba; renderCamp(); });
   el.querySelectorAll('[data-ir-julg]').forEach(b=>b.onclick=()=>switchView('julg'));
@@ -3827,7 +3828,7 @@ function telasLigar(){
           e.ex=j.nome; e.p=''; e.elim=true;
         }
       }
-      julgAba='conc'; await gravarJulg(); revisarCopas(s); await salvarTemp();
+      julgAba='conc'; await gravarJulg(); revisarCopas(s); memorizarResultados(); await salvarTemp();
     };
   });
   if(!q('jP')) return;
@@ -3889,6 +3890,10 @@ function ladoPT(t,m,n){
   return {clube:n,escudo:x.time?.escudo,nome,foto:part?.foto};
 }
 const jogoPT=(t,m)=>{ const a=ladoPT(t,m,m.a), b=ladoPT(t,m,m.b), g=m.g!==null&&m.h!==null; return {m,a,b,feito:g,direto:!!(a.nome&&b.nome&&nk(a.nome)!==nk(b.nome))}; };
+/* destaque: participante x participante, ou participante em mata-mata (mesmo contra a máquina) */
+const mataPT=j=>'bsm'.includes(j.rid[0]);
+const forte=j=>j.direto||(mataPT(j)&&!!(j.a.nome||j.b.nome));
+const selo=j=>j.direto?'🔥 CONFRONTO DIRETO':'🔥 MATA-MATA';
 const temEu=(j,eu)=>!!eu&&[j.a,j.b].some(l=>nk(l.nome)===eu);
 const escudoPT=(l,cls)=>l.escudo?img(l.escudo,cls):`<i class="${cls}">🛡️</i>`;
 /* participante: foto dele + clube; máquina: só o escudo do clube */
@@ -3897,11 +3902,11 @@ function blocoPT(l){
   return `<div class="ptl"><div class="ptfw">${l.foto?img(l.foto,'ptfoto'):'<i class="ptfoto">👤</i>'}${escudoPT(l,'ptmini')}</div><b>${esc(l.nome)}</b><small>${esc(l.clube)}</small></div>`;
 }
 const placarPT=j=>j.feito?`${j.m.g} x ${j.m.h}${j.m.v?`<small>pên.: ${esc(j.m.v)}</small>`:''}${j.m.pun?'<small>⚖️ decisão</small>':''}`:'VS';
-const cardPT=(j,eu)=>`<div class="card ptj ${j.direto?'direto':''} ${temEu(j,eu)?'meu':''}">${j.direto?'<div class="ptselo">🔥 CONFRONTO DIRETO</div>':''}<div class="ptduelo">${blocoPT(j.a)}<strong>${placarPT(j)}</strong>${blocoPT(j.b)}</div></div>`;
+const cardPT=(j,eu)=>`<div class="card ptj ${forte(j)?'direto':''} ${temEu(j,eu)?'meu':''}">${forte(j)?`<div class="ptselo">${selo(j)}</div>`:''}<div class="ptduelo">${blocoPT(j.a)}<strong>${placarPT(j)}</strong>${blocoPT(j.b)}</div>${j.feito&&(j.a.nome||j.b.nome)?`<button class="btn btn-block" data-res="${j.rid}|${esc(j.a.clube)}" style="margin-top:8px">▶ Ver resultado</button>`:''}</div>`;
 
 /* ---------------- destaque do confronto: desenhado em canvas para virar vídeo (story 9:16) ---------------- */
-let vsQuadro=0, vsGrav=null;
-function fecharVS(){ clearTimeout(vsTimer); cancelAnimationFrame(vsQuadro); if(vsGrav){ vsGrav.onstop=null; if(vsGrav.state!=='inactive') vsGrav.stop(); vsGrav=null; } document.getElementById('vsShow')?.remove(); }
+let vsQuadro=0;
+function fecharVS(){ clearTimeout(vsTimer); cancelAnimationFrame(vsQuadro); document.getElementById('vsShow')?.remove(); }
 /* competição, fase, taça e posição de cada clube */
 function cenaDe(t,r){
   const k=r.id[0], fase=r.nome.split(' · ').slice(1).join(' · ');
@@ -3935,7 +3940,8 @@ function estadio(c,s){
 }
 function quadroVS(c,s,j,cena,img){
   const passo=(ini,dur)=>Math.max(0,Math.min(1,(s-ini)/dur)), mola=p=>1+2.7*Math.pow(p-1,3)+1.7*Math.pow(p-1,2);
-  estadio(c,s);
+  const leve=!forte(j);
+  estadio(c,leve?0:s); if(leve){ c.fillStyle='#02030c99'; c.fillRect(0,0,VW,VH); }
   const txt=(t,x,y,tam,cor,max=VW-40,brilho)=>{ c.font=`800 ${tam}px Rajdhani, Inter, sans-serif`; c.textAlign='center'; c.textBaseline='middle'; c.fillStyle=cor; c.shadowColor=brilho||'#000c'; c.shadowBlur=brilho?26:10; c.fillText(t,x,y,max); c.shadowBlur=0; };
   const contido=(i,x,y,l)=>{ const k=Math.min(l/i.width,l/i.height); c.drawImage(i,x-i.width*k/2,y-i.height*k/2,i.width*k,i.height*k); };
   /* cabeçalho: taça + nome da competição + rodada */
@@ -3944,64 +3950,84 @@ function quadroVS(c,s,j,cena,img){
   if(img.taca) contido(img.taca,ini+48,158,116);
   txt(nome,ini+(img.taca?110:0)+larg/2,158,52,'#fff',larg);
   if(cena.fase) txt(cena.fase,VW/2,244,38,'#c9c6ff');
-  txt('🔥 CONFRONTO DIRETO',VW/2,330,60,'#ffd21f',680,'#ff8a00');
+  if(leve) txt(j.feito?'RESULTADO':'JOGO DA RODADA',VW/2,330,42,'#c9c6ff',680); else txt(j.feito?'🏁 FIM DE JOGO':selo(j),VW/2,330,60,'#ffd21f',680,'#ff8a00');
+  const ganhou=!j.feito?'':j.m.g>j.m.h?j.m.a:j.m.h>j.m.g?j.m.b:j.m.v||'', destaque=passo(1.7,.5);
   c.globalAlpha=1;
   /* os dois lados entram voando */
-  const chega=mola(passo(.4,.8));
+  const chega=leve?1:mola(passo(.4,.8));
   [[j.a,img.a,160,-1],[j.b,img.b,560,1]].forEach(([l,m,cx,d])=>{
     const x=cx+d*(1-chega)*600, y=560, R=124;
-    c.save(); c.shadowColor='#ffd21f'; c.shadowBlur=40; c.fillStyle='#211a5c'; c.beginPath(); c.arc(x,y,R,0,7); c.fill(); c.restore();
-    c.save(); c.beginPath(); c.arc(x,y,R,0,7); c.clip();
-    if(m.foto){ const k=Math.max(2*R/m.foto.width,2*R/m.foto.height); c.drawImage(m.foto,x-m.foto.width*k/2,y-m.foto.height*k/2,m.foto.width*k,m.foto.height*k); } else txt(l.nome[0].toUpperCase(),x,y,130,'#fff');
-    c.restore(); c.lineWidth=9; c.strokeStyle='#ffd21f'; c.beginPath(); c.arc(x,y,R,0,7); c.stroke();
-    c.fillStyle='#fff'; c.beginPath(); c.arc(x+d*86,y+100,58,0,7); c.fill();
-    if(m.escudo) contido(m.escudo,x+d*86,y+100,84); else txt('🛡️',x+d*86,y+100,56,'#000');
-    txt(l.nome,x,755,50,'#fff',320);
+    const venceu=ganhou===l.clube, apaga=ganhou&&!venceu?1-.5*destaque:1;
+    c.globalAlpha=leve?passo(.2,.5)*apaga:apaga; c.save(); c.shadowColor='#ffd21f'; c.shadowBlur=leve?0:venceu?40+destaque*(50+Math.sin(s*7)*20):40; c.fillStyle='#211a5c'; c.beginPath(); c.arc(x,y,R,0,7); c.fill(); c.restore();
+    const aro=()=>{ c.lineWidth=leve?5:9; c.strokeStyle=leve?'#8f7bff':'#ffd21f'; c.beginPath(); c.arc(x,y,R,0,7); c.stroke(); };
     const pos=cena.pos(l.clube);
-    txt(l.clube+(pos?' · '+pos:''),x,812,34,'#00d4ff',330);
+    if(l.nome){
+      c.save(); c.beginPath(); c.arc(x,y,R,0,7); c.clip();
+      if(m.foto){ const k=Math.max(2*R/m.foto.width,2*R/m.foto.height); c.drawImage(m.foto,x-m.foto.width*k/2,y-m.foto.height*k/2,m.foto.width*k,m.foto.height*k); } else txt(l.nome[0].toUpperCase(),x,y,130,'#fff');
+      c.restore(); aro();
+      c.fillStyle='#fff'; c.beginPath(); c.arc(x+d*86,y+100,58,0,7); c.fill();
+      if(m.escudo) contido(m.escudo,x+d*86,y+100,84); else txt('🛡️',x+d*86,y+100,56,'#000');
+      txt(l.nome,x,755,50,'#fff',320);
+      txt(l.clube+(pos?' · '+pos:''),x,812,34,'#00d4ff',330);
+    } else {
+      c.fillStyle='#fff'; c.beginPath(); c.arc(x,y,R,0,7); c.fill(); aro();
+      if(m.escudo) contido(m.escudo,x,y,170); else txt('🛡️',x,y,120,'#000');
+      txt(l.clube,x,755,46,'#fff',320);
+      txt('máquina'+(pos?' · '+pos:''),x,812,34,'#00d4ff',330);
+    }
+    c.globalAlpha=1;
+    if(!leve&&venceu&&destaque) txt('👑',x,y-R-28-(1-mola(destaque))*120,76,'#fff');
   });
   const v=passo(1.2,.45);
-  if(v){ c.save(); c.translate(VW/2+(s>1.65&&s<2.3?Math.sin(s*50)*6:0),560); const z=1+(1-v)*2.5+Math.sin(s*4)*.04; c.scale(z,z); c.globalAlpha=v;
-    txt(j.feito?j.m.g+' x '+j.m.h:'VS',0,0,j.feito?54:96,'#fff',150,'#ff2bd6'); c.restore(); c.globalAlpha=1; }
+  if(v){ c.save(); c.translate(VW/2+(s>1.65&&s<2.3?Math.sin(s*50)*6:0),560); const z=leve?1:1+(1-v)*2.5+Math.sin(s*4)*.04; c.scale(z,z); c.globalAlpha=v;
+    txt(j.feito?j.m.g+' x '+j.m.h:'VS',0,0,j.feito?54:96,'#fff',150,leve?null:'#ff2bd6'); c.restore(); c.globalAlpha=1; }
+  if(j.feito&&destaque){
+    const lv=ganhou===j.a.clube?j.a:j.b, quem=ganhou?lv.nome||lv.clube:'';
+    c.save(); c.translate(VW/2,990); const z=.6+.4*mola(destaque); c.scale(z,z); c.globalAlpha=destaque;
+    c.fillStyle='#04030fdd'; c.fillRect(-340,-80,680,160); c.strokeStyle='#ffd21f'; c.lineWidth=5; c.strokeRect(-340,-80,680,160);
+    txt(quem?'VITÓRIA DE':'🤝 EMPATE',0,quem?-36:0,quem?36:62,quem?'#c9c6ff':'#fff',640);
+    if(quem) txt(quem.toUpperCase()+(j.m.g===j.m.h?' (PÊNALTIS)':''),0,28,60,'#ffd21f',640,'#ff8a00');
+    c.restore(); c.globalAlpha=1;
+    if(quem&&!leve&&lv.nome) for(let i=0;i<90;i++){ c.fillStyle=['#ffd21f','#00d4ff','#ff2bd6','#00e58a','#fff'][i%5]; c.fillRect(sorte(i+77)*VW+Math.sin(s*3+i)*20,(sorte(i+900)*VH+(s-1.7)*(200+sorte(i)*260))%VH,9,14); }
+  }
   txt('O DIAS — GAMING',VW/2,1190,34,'#ffd21f');
-  const clarao=1-passo(1.2,.35); if(s>=1.2&&clarao>0){ c.globalAlpha=clarao*.7; c.fillStyle='#fff'; c.fillRect(0,0,VW,VH); c.globalAlpha=1; }
+  const clarao=1-passo(1.2,.35); if(!leve&&s>=1.2&&clarao>0){ c.globalAlpha=clarao*.7; c.fillStyle='#fff'; c.fillRect(0,0,VW,VH); c.globalAlpha=1; }
 }
 /* um destaque por vez: o primeiro confronto, depois o segundo… */
-async function mostrarVS(lista,cena,i=0){
+async function mostrarVS(lista,i=0){
   fecharVS();
   if(i>=lista.length||document.getElementById('festa')) return;
-  const j=lista[i], o=document.createElement('div'); o.id='vsShow';
+  const j=lista[i], cena=j.cena, o=document.createElement('div'); o.id='vsShow';
   const mais_=i+1<lista.length;
-  o.innerHTML=`<canvas width="${VW}" height="${VH}" aria-label="${esc(cena.comp+' '+cena.fase+': '+j.a.nome+' x '+j.b.nome)}"></canvas>
-  <div class="vsacoes">${lista.length>1?`<small>${i+1} de ${lista.length}</small>`:''}<button class="btn btn-grass" data-video>🎬 Criar vídeo</button><button class="btn btn-primary" data-prox>${mais_?'Próximo ▶':'Ver a rodada'}</button>${mais_?'<button class="btn btn-ghost" data-pular>Pular</button>':''}</div>`;
+  o.innerHTML=`<canvas width="${VW}" height="${VH}" aria-label="${esc(cena.comp+' '+cena.fase+(j.feito?' resultado':'')+': '+(j.a.nome||j.a.clube)+' x '+(j.b.nome||j.b.clube))}"></canvas>
+  <div class="vsacoes">${lista.length>1?`<small>${i+1} de ${lista.length}</small>`:''}<button class="btn btn-grass" data-video>🎬 Criar vídeo</button><button class="btn btn-primary" data-prox>${mais_?'Próximo ▶':'Fechar'}</button>${mais_?'<button class="btn btn-ghost" data-pular>Pular</button>':''}</div>`;
   document.body.appendChild(o);
   const [taca,fa,ea,fb,eb]=await Promise.all([cena.taca,j.a.foto,j.a.escudo,j.b.foto,j.b.escudo].map(carregar));
   if(!o.isConnected) return;
-  const img={taca,a:{foto:fa,escudo:ea},b:{foto:fb,escudo:eb}}, tela=o.querySelector('canvas'), c=tela.getContext('2d'), bv=o.querySelector('[data-video]');
-  const parado=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let zero=performance.now(), video=null;
-  const rodar=()=>{ quadroVS(c,parado&&!vsGrav?3:(performance.now()-zero)/1000,j,cena,img); vsQuadro=requestAnimationFrame(rodar); };
+  const img={taca,a:{foto:fa,escudo:ea},b:{foto:fb,escudo:eb}}, c=o.querySelector('canvas').getContext('2d'), bv=o.querySelector('[data-video]');
+  const parado=matchMedia('(prefers-reduced-motion: reduce)').matches, zero=performance.now();
+  let video=null;
+  const rodar=()=>{ quadroVS(c,parado?4:(performance.now()-zero)/1000,j,cena,img); vsQuadro=requestAnimationFrame(rodar); };
   rodar();
-  const seguir=()=>mostrarVS(lista,cena,i+1);
-  vsTimer=setTimeout(seguir,6000);
+  const seguir=()=>mostrarVS(lista,i+1);
+  if(!j.feito) vsTimer=setTimeout(seguir,6000); /* o resultado fica na tela até fechar */
   o.querySelector('[data-prox]').onclick=seguir;
   const pular=o.querySelector('[data-pular]'); if(pular) pular.onclick=fecharVS;
+  const baixar=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(video); a.download=video.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); showToast('Vídeo salvo nos downloads.'); };
   const compartilhar=async()=>{
-    if(navigator.canShare&&navigator.canShare({files:[video]})){ try{ await navigator.share({files:[video],title:'Confronto direto'}); }catch(e){ if(e.name!=='AbortError') baixar(); } }
+    if(navigator.canShare&&navigator.canShare({files:[video]})){ try{ await navigator.share({files:[video]}); }catch(e){ if(e.name!=='AbortError') baixar(); } }
     else baixar();
   };
-  const baixar=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(video); a.download=video.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); showToast('Vídeo salvo nos downloads.'); };
-  bv.onclick=()=>{
+  bv.onclick=async()=>{
     clearTimeout(vsTimer);
     if(video){ compartilhar(); return; }
-    const tipo=window.MediaRecorder&&tela.captureStream&&['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
-    if(!tipo){ showToast('Este navegador não grava vídeo. Abra o app no Chrome.'); return; }
-    const partes=[];
-    try{ vsGrav=new MediaRecorder(tela.captureStream(30),{mimeType:tipo,videoBitsPerSecond:5e6}); }catch(e){ showToast('Não foi possível gravar o vídeo.'); return; }
-    vsGrav.ondataavailable=e=>{ if(e.data.size) partes.push(e.data); };
-    vsGrav.onstop=()=>{ const base=tipo.split(';')[0]; video=new File(partes,'confronto.'+base.split('/')[1],{type:base}); vsGrav=null; bv.disabled=false; bv.textContent='📤 Compartilhar vídeo'; };
-    bv.disabled=true; bv.textContent='⏺ Gravando…'; zero=performance.now(); vsGrav.start();
-    vsTimer=setTimeout(()=>vsGrav&&vsGrav.stop(),6000);
+    bv.disabled=true; cancelAnimationFrame(vsQuadro);
+    try{
+      const mp4=await gerarVideo((cv,t)=>{ if(!o.isConnected) throw new Error('fechado'); quadroVS(cv,t,j,cena,img); },7,p=>bv.textContent='⏳ Criando… '+p+'%');
+      video=new File([mp4],j.feito?'resultado.mp4':'confronto.mp4',{type:'video/mp4'});
+      bv.textContent='📤 Compartilhar vídeo';
+    }catch(e){ if(!o.isConnected) return; console.error(e); bv.textContent='🎬 Criar vídeo'; showToast('Não foi possível criar o vídeo. Abra o app no Chrome atualizado.'); }
+    bv.disabled=false; rodar();
   };
 }
 
@@ -4009,19 +4035,19 @@ function renderPart(entrou){
   const el=document.getElementById('view-part'), t=temp();
   if(!t){ el.innerHTML='<div class="card">Nenhuma temporada iniciada.</div>'; return; }
   if(entrou) ptRod=null;
-  const R=rodadasDe(t).map(r=>({...r,jogos:r.jogos.map(m=>jogoPT(t,m))}));
+  const R=rodadasDe(t).map(r=>({...r,jogos:r.jogos.map(m=>({...jogoPT(t,m),rid:r.id}))}));
   const nomes=[...new Set(t.equipes.map(e=>e.ex||info(t,e.n).pNome).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   let eu=nk(lerEu()); if(!nomes.some(n=>nk(n)===eu)) eu='';
   const meuOuGente=j=>eu?temEu(j,eu):!!(j.a.nome||j.b.nome);
   const atual=R.find(r=>r.jogos.some(j=>!j.feito&&meuOuGente(j)))||R.find(r=>r.jogos.some(j=>!j.feito))||R[R.length-1];
   const r=R.find(x=>x.id===ptRod)||atual;
   const temporadas=STATE.temporadas||[];
-  const peso=j=>(temEu(j,eu)?0:2)+(j.direto?0:1);
+  const peso=j=>(temEu(j,eu)?0:2)+(forte(j)?0:1);
   const daRodada=r?r.jogos.filter(j=>j.a.nome||j.b.nome).sort((a,b)=>peso(a)-peso(b)):[];
-  const diretos=daRodada.filter(j=>j.direto);
+  const diretos=daRodada.filter(forte);
   const jogando=new Set(daRodada.flatMap(j=>[nk(j.a.nome),nk(j.b.nome)]));
   const fora=nomes.filter(n=>!jogando.has(nk(n)));
-  const hist=R.slice().reverse().map(x=>({x,l:x.jogos.filter(j=>j.feito&&(ptSoDiretos?j.direto:(j.a.nome||j.b.nome))).sort((a,b)=>b.direto-a.direto)})).filter(h=>h.l.length);
+  const hist=R.slice().reverse().map(x=>({x,l:x.jogos.filter(j=>j.feito&&(ptSoDiretos?forte(j):(j.a.nome||j.b.nome))).sort((a,b)=>forte(b)-forte(a))})).filter(h=>h.l.length);
   el.innerHTML=`<div class="section-title"><h2>👥 Participante</h2></div>
   ${temporadas.length>1?`<select id="ptTemp" class="ptsel">${temporadas.map(x=>`<option value="${x.id}" ${x.id===t.id?'selected':''}>Temporada ${x.num?String(x.num).padStart(2,'0')+' · ':''}${x.ano}</option>`).join('')}</select>`:''}
   <select id="ptEu" class="ptsel" aria-label="Quem é você"><option value="">👤 Quem é você? (ver todos)</option>${nomes.map(n=>`<option ${nk(n)===eu?'selected':''} value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
@@ -4030,10 +4056,11 @@ function renderPart(entrou){
   ${daRodada.map(j=>cardPT(j,eu)).join('')||'<div class="card">Nenhum participante joga nesta rodada.</div>'}
   ${fora.length&&daRodada.length?`<div class="card"><small>Sem jogo nesta rodada: ${fora.map(esc).join(', ')}</small></div>`:''}`:'<div class="card">Nenhum jogo gerado.</div>'}
   <div class="section-title"><h2>📜 Histórico de resultados</h2></div>
-  <label class="ptfiltro"><input type="checkbox" id="ptDir" ${ptSoDiretos?'checked':''}> Só confrontos diretos</label>
+  <label class="ptfiltro"><input type="checkbox" id="ptDir" ${ptSoDiretos?'checked':''}> Só os destaques</label>
   ${hist.map(h=>`<h4 class="pth">${h.x.nome}</h4>${h.l.map(j=>cardPT(j,eu)).join('')}`).join('')||'<div class="card">Nenhum resultado ainda.</div>'}`;
   const q=id=>el.querySelector('#'+id);
-  const destacar=()=>{ if(diretos.length) mostrarVS(diretos,cenaDe(t,r)); };
+  const destacar=()=>{ if(diretos.length) mostrarVS(diretos.map(j=>({...j,cena:cenaDe(t,r)}))); };
+  el.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>{ const [rid,clube]=b.dataset.res.split('|'), x=R.find(z=>z.id===rid), j=x.jogos.find(z=>z.a.clube===clube); mostrarVS([{...j,cena:cenaDe(t,x)}]); });
   if(q('ptTemp')) q('ptTemp').onchange=e=>{ campId=Number(e.target.value); renderPart(true); };
   q('ptEu').onchange=e=>{ gravarEu(e.target.value); renderPart(true); };
   if(q('ptRodada')) q('ptRodada').onchange=e=>{ ptRod=e.target.value; renderPart(false); const b=el.querySelector('#ptRever'); if(b) b.click(); };
@@ -4041,6 +4068,67 @@ function renderPart(entrou){
   q('ptDir').onchange=e=>{ ptSoDiretos=e.target.checked; const y=window.scrollY; renderPart(false); window.scrollTo(0,y); };
   if(entrou) destacar();
 }
+/* ---------------- MP4 completo (H.264): índice e duração no próprio arquivo ---------------- */
+function montarMP4(quadros,avcC,w,h,fps){
+  const u32=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255], u16=n=>[n>>8&255,n&255], txt=t=>[...t].map(c=>c.charCodeAt(0)), zeros=n=>Array(n).fill(0);
+  const cx=(tipo,...partes)=>{ const corpo=partes.flat(); return [...u32(corpo.length+8),...txt(tipo),...corpo]; };
+  const total=quadros.length, dur=Math.round(total*1000/fps), matriz=[...u32(65536),...zeros(12),...u32(65536),...zeros(12),...u32(1073741824)];
+  const ftyp=cx('ftyp',txt('isom'),u32(512),txt('isomiso2avc1mp41'));
+  const dados=quadros.reduce((s,q)=>s+q.bytes.length,0);
+  const chaves=quadros.map((q,i)=>q.chave?i+1:0).filter(Boolean);
+  const avc1=cx('avc1',zeros(6),u16(1),zeros(16),u16(w),u16(h),u32(0x480000),u32(0x480000),u32(0),u16(1),zeros(32),u16(24),u16(0xffff),cx('avcC',[...avcC]));
+  const stbl=cx('stbl',cx('stsd',u32(0),u32(1),avc1),cx('stts',u32(0),u32(1),u32(total),u32(1)),cx('stss',u32(0),u32(chaves.length),chaves.flatMap(u32)),
+    cx('stsc',u32(0),u32(1),u32(1),u32(total),u32(1)),cx('stsz',u32(0),u32(0),u32(total),quadros.flatMap(q=>u32(q.bytes.length))),cx('stco',u32(0),u32(1),u32(ftyp.length+8)));
+  const mdia=cx('mdia',cx('mdhd',u32(0),u32(0),u32(0),u32(fps),u32(total),u16(0x55c4),u16(0)),cx('hdlr',u32(0),u32(0),txt('vide'),zeros(12),txt('video'),[0]),
+    cx('minf',cx('vmhd',u32(1),zeros(8)),cx('dinf',cx('dref',u32(0),u32(1),cx('url ',u32(1)))),stbl));
+  const moov=cx('moov',cx('mvhd',u32(0),u32(0),u32(0),u32(1000),u32(dur),u32(65536),u16(256),zeros(10),matriz,zeros(24),u32(2)),
+    cx('trak',cx('tkhd',u32(3),u32(0),u32(0),u32(1),u32(0),u32(dur),zeros(8),u16(0),u16(0),u16(0),u16(0),matriz,u32(w*65536),u32(h*65536)),mdia));
+  return new Blob([new Uint8Array(ftyp),new Uint8Array([...u32(dados+8),...txt('mdat')]),...quadros.map(q=>q.bytes),new Uint8Array(moov)],{type:'video/mp4'});
+}
+/* desenha cada quadro e codifica, sem depender da velocidade do celular */
+async function gerarVideo(desenhar,segundos,progresso){
+  const fps=30, base={width:VW,height:VH,bitrate:4e6,framerate:fps,avc:{format:'avc'}};
+  let cfg=null;
+  if(window.VideoEncoder) for(const codec of ['avc1.42001f','avc1.42E01F','avc1.4d001f','avc1.64001f']){ try{ if((await VideoEncoder.isConfigSupported({...base,codec})).supported){ cfg={...base,codec}; break; } }catch(e){} }
+  if(!cfg) throw new Error('sem suporte');
+  const quadros=[]; let avcC=null, erro=null;
+  const enc=new VideoEncoder({ output:(ch,meta)=>{ const d=meta?.decoderConfig?.description; if(d) avcC=new Uint8Array(ArrayBuffer.isView(d)?d.buffer.slice(d.byteOffset,d.byteOffset+d.byteLength):d.slice(0));
+      const bytes=new Uint8Array(ch.byteLength); ch.copyTo(bytes); quadros.push({bytes,chave:ch.type==='key'}); }, error:e=>erro=e });
+  enc.configure(cfg);
+  const tela=document.createElement('canvas'); tela.width=VW; tela.height=VH; const c=tela.getContext('2d'), total=segundos*fps;
+  for(let i=0;i<total;i++){
+    desenhar(c,i/fps);
+    const f=new VideoFrame(tela,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
+    enc.encode(f,{keyFrame:i%fps===0}); f.close();
+    if(erro) throw erro;
+    if(i%5===0){ progresso(Math.round(i/total*100)); await new Promise(r=>setTimeout(r)); }
+    while(enc.encodeQueueSize>6&&!erro) await new Promise(r=>setTimeout(r,5));
+  }
+  await enc.flush(); enc.close();
+  if(erro||!avcC||!quadros.length) throw erro||new Error('vazio');
+  return montarMP4(quadros,avcC,VW,VH,fps);
+}
+
+/* ---------------- anúncio do resultado assim que um confronto direto é salvo ---------------- */
+let vistos=null;
+function duelos(t){
+  return rodadasDe(t).flatMap(r=>r.jogos.map(m=>({...jogoPT(t,m),rid:r.id,rodada:r,chave:t.id+'|'+r.id+'|'+m.a+'|'+m.b}))).filter(forte);
+}
+/* pronto = tem placar e, no mata-mata, vencedor definido */
+const pronto=j=>j.feito&&(j.rid[0]==='l'||j.rid[0]==='g'||j.m.g!==j.m.h||!!j.m.v);
+const assinatura=j=>pronto(j)?j.m.g+'-'+j.m.h+'-'+(j.m.v||''):'';
+function memorizarResultados(){ vistos=new Map((STATE.temporadas||[]).flatMap(duelos).map(j=>[j.chave,assinatura(j)])); }
+function anunciarResultados(t){
+  if(bloqueado()||t.id<0) return;
+  if(!vistos){ memorizarResultados(); return; }
+  const novos=duelos(t).filter(j=>{ const s=assinatura(j), antes=vistos.get(j.chave)||''; vistos.set(j.chave,s); return s&&s!==antes&&!j.m.pun; });
+  if(!novos.length) return;
+  document.activeElement?.blur();
+  /* se a festa do campeão estiver na tela (final), o resultado entra depois dela */
+  const lista=novos.map(j=>({...j,cena:cenaDe(t,j.rodada)})), abrir=()=>document.getElementById('festa')?setTimeout(abrir,600):mostrarVS(lista);
+  abrir();
+}
+if(STATE.temporadas) memorizarResultados();
 </script>
 <style>
 body:has(#view-part.active) .fab{display:none}
