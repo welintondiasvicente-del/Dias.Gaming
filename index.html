@@ -3899,19 +3899,110 @@ function blocoPT(l){
 const placarPT=j=>j.feito?`${j.m.g} x ${j.m.h}${j.m.v?`<small>pên.: ${esc(j.m.v)}</small>`:''}${j.m.pun?'<small>⚖️ decisão</small>':''}`:'VS';
 const cardPT=(j,eu)=>`<div class="card ptj ${j.direto?'direto':''} ${temEu(j,eu)?'meu':''}">${j.direto?'<div class="ptselo">🔥 CONFRONTO DIRETO</div>':''}<div class="ptduelo">${blocoPT(j.a)}<strong>${placarPT(j)}</strong>${blocoPT(j.b)}</div></div>`;
 
-function fecharVS(){ clearTimeout(vsTimer); document.getElementById('vsShow')?.remove(); }
+/* ---------------- destaque do confronto: desenhado em canvas para virar vídeo (story 9:16) ---------------- */
+let vsQuadro=0, vsGrav=null;
+function fecharVS(){ clearTimeout(vsTimer); cancelAnimationFrame(vsQuadro); if(vsGrav){ vsGrav.onstop=null; if(vsGrav.state!=='inactive') vsGrav.stop(); vsGrav=null; } document.getElementById('vsShow')?.remove(); }
+/* competição, fase, taça e posição de cada clube */
+function cenaDe(t,r){
+  const k=r.id[0], fase=r.nome.split(' · ').slice(1).join(' · ');
+  const [comp,taca]=k==='l'?[t.nome,'liga']:k==='b'?['Copa Continental','br']:k==='s'?['Rei da América','sc']:['Mundial de Clubes','mundial'];
+  const posEm=(nomes,rod,n)=>{ const i=tabela(nomes,rod).findIndex(x=>x.n===n); return i<0?'':(i+1)+'º'; };
+  const pos=n=>{ if(k==='m') return ''; if(k==='g'){ const g=t.mundial.grupos.find(x=>x.n.includes(n)); return g?posEm(g.n,g.r,n)+' no grupo':''; } return posEm(t.equipes.map(e=>e.n),t.liga,n); };
+  return {comp,fase,taca:STATE.tacas[taca],pos};
+}
+const carregar=src=>new Promise(ok=>{ if(!src) return ok(null); const i=new Image(); if(/^https?:/.test(src)) i.crossOrigin='anonymous'; i.onload=()=>ok(i); i.onerror=()=>ok(null); i.src=src; });
+const VW=720, VH=1280;
+const sorte=i=>{ const x=Math.sin(i*12.9898)*43758.5453; return x-Math.floor(x); };
+function estadio(c,s){
+  let g=c.createLinearGradient(0,0,0,VH); g.addColorStop(0,'#02030c'); g.addColorStop(.45,'#0d1b4a'); g.addColorStop(1,'#02030c'); c.fillStyle=g; c.fillRect(0,0,VW,VH);
+  /* arquibancada e torcida, com flashes de celular */
+  c.fillStyle='#0a0d24'; c.beginPath(); c.moveTo(0,300); c.quadraticCurveTo(VW/2,220,VW,300); c.lineTo(VW,860); c.lineTo(0,860); c.fill();
+  const cores=['#3b4a8f','#6b3f8f','#8f3f55','#c9c6ff','#2f6f8f','#8f7a3f'];
+  for(let i=0;i<1700;i++){ const x=sorte(i)*VW, y=300+sorte(i+5000)*540-55*Math.sin(Math.PI*x/VW)+Math.sin(s*5+i)*2; c.globalAlpha=.55; c.fillStyle=cores[i%6]; c.fillRect(x,y,5,6);
+    if(sorte(i+Math.floor(s*6)*31)>.994){ c.globalAlpha=1; c.fillStyle='#fff'; c.beginPath(); c.arc(x,y,4,0,7); c.fill(); } }
+  c.globalAlpha=1;
+  /* refletores e fachos de luz */
+  [[60,45,1],[VW-60,45,-1]].forEach(([x,y,d])=>{
+    const a=d*Math.sin(s*.9)*60; g=c.createLinearGradient(x,y,x+d*260+a,900); g.addColorStop(0,'#cfe4ff55'); g.addColorStop(1,'#cfe4ff00');
+    c.fillStyle=g; c.beginPath(); c.moveTo(x-20,y); c.lineTo(x+20,y); c.lineTo(x+d*420+a,940); c.lineTo(x+d*90+a,940); c.fill();
+    g=c.createRadialGradient(x,y,4,x,y,90); g.addColorStop(0,'#ffffffee'); g.addColorStop(1,'#9ec5ff00'); c.fillStyle=g; c.fillRect(x-90,y-90,180,180);
+    c.fillStyle='#fff'; for(let i=0;i<12;i++) c.fillRect(x-36+(i%4)*20,y-22+Math.floor(i/4)*16,14,10);
+  });
+  /* gramado em perspectiva */
+  for(let i=0,y=860;y<VH;i++){ const h=30+i*12; c.fillStyle=i%2?'#0f6b2f':'#138a3b'; c.fillRect(0,y,VW,h); y+=h; }
+  c.strokeStyle='#ffffffaa'; c.lineWidth=4; c.beginPath(); c.moveTo(0,905); c.lineTo(VW,905); c.moveTo(VW/2,905); c.lineTo(VW/2,VH); c.stroke(); c.beginPath(); c.ellipse(VW/2,1040,190,80,0,0,7); c.stroke();
+  g=c.createLinearGradient(0,860,0,VH); g.addColorStop(0,'#02030c00'); g.addColorStop(1,'#02030ccc'); c.fillStyle=g; c.fillRect(0,860,VW,VH-860);
+}
+function quadroVS(c,s,j,cena,img){
+  const passo=(ini,dur)=>Math.max(0,Math.min(1,(s-ini)/dur)), mola=p=>1+2.7*Math.pow(p-1,3)+1.7*Math.pow(p-1,2);
+  estadio(c,s);
+  const txt=(t,x,y,tam,cor,max=VW-40,brilho)=>{ c.font=`800 ${tam}px Rajdhani, Inter, sans-serif`; c.textAlign='center'; c.textBaseline='middle'; c.fillStyle=cor; c.shadowColor=brilho||'#000c'; c.shadowBlur=brilho?26:10; c.fillText(t,x,y,max); c.shadowBlur=0; };
+  const contido=(i,x,y,l)=>{ const k=Math.min(l/i.width,l/i.height); c.drawImage(i,x-i.width*k/2,y-i.height*k/2,i.width*k,i.height*k); };
+  /* cabeçalho: taça + nome da competição + rodada */
+  c.globalAlpha=passo(0,.4);
+  c.font='800 52px Rajdhani, Inter, sans-serif'; const nome=cena.comp.toUpperCase(), larg=Math.min(c.measureText(nome).width,img.taca?530:680), ini=VW/2-(larg+(img.taca?110:0))/2;
+  if(img.taca) contido(img.taca,ini+48,158,116);
+  txt(nome,ini+(img.taca?110:0)+larg/2,158,52,'#fff',larg);
+  if(cena.fase) txt(cena.fase,VW/2,244,38,'#c9c6ff');
+  txt('🔥 CONFRONTO DIRETO',VW/2,330,60,'#ffd21f',680,'#ff8a00');
+  c.globalAlpha=1;
+  /* os dois lados entram voando */
+  const chega=mola(passo(.4,.8));
+  [[j.a,img.a,160,-1],[j.b,img.b,560,1]].forEach(([l,m,cx,d])=>{
+    const x=cx+d*(1-chega)*600, y=560, R=124;
+    c.save(); c.shadowColor='#ffd21f'; c.shadowBlur=40; c.fillStyle='#211a5c'; c.beginPath(); c.arc(x,y,R,0,7); c.fill(); c.restore();
+    c.save(); c.beginPath(); c.arc(x,y,R,0,7); c.clip();
+    if(m.foto){ const k=Math.max(2*R/m.foto.width,2*R/m.foto.height); c.drawImage(m.foto,x-m.foto.width*k/2,y-m.foto.height*k/2,m.foto.width*k,m.foto.height*k); } else txt(l.nome[0].toUpperCase(),x,y,130,'#fff');
+    c.restore(); c.lineWidth=9; c.strokeStyle='#ffd21f'; c.beginPath(); c.arc(x,y,R,0,7); c.stroke();
+    c.fillStyle='#fff'; c.beginPath(); c.arc(x+d*86,y+100,58,0,7); c.fill();
+    if(m.escudo) contido(m.escudo,x+d*86,y+100,84); else txt('🛡️',x+d*86,y+100,56,'#000');
+    txt(l.nome,x,755,50,'#fff',320);
+    const pos=cena.pos(l.clube);
+    txt(l.clube+(pos?' · '+pos:''),x,812,34,'#00d4ff',330);
+  });
+  const v=passo(1.2,.45);
+  if(v){ c.save(); c.translate(VW/2+(s>1.65&&s<2.3?Math.sin(s*50)*6:0),560); const z=1+(1-v)*2.5+Math.sin(s*4)*.04; c.scale(z,z); c.globalAlpha=v;
+    txt(j.feito?j.m.g+' x '+j.m.h:'VS',0,0,j.feito?54:96,'#fff',150,'#ff2bd6'); c.restore(); c.globalAlpha=1; }
+  txt('O DIAS — GAMING',VW/2,1190,34,'#ffd21f');
+  const clarao=1-passo(1.2,.35); if(s>=1.2&&clarao>0){ c.globalAlpha=clarao*.7; c.fillStyle='#fff'; c.fillRect(0,0,VW,VH); c.globalAlpha=1; }
+}
 /* um destaque por vez: o primeiro confronto, depois o segundo… */
-function mostrarVS(lista,titulo,i=0){
+async function mostrarVS(lista,cena,i=0){
   fecharVS();
   if(i>=lista.length||document.getElementById('festa')) return;
   const j=lista[i], o=document.createElement('div'); o.id='vsShow';
-  o.innerHTML=`<div class="vsraios"></div><div class="vstopo"><span>${esc(titulo)}</span><h2>🔥 CONFRONTO DIRETO</h2>${lista.length>1?`<small>${i+1} de ${lista.length}</small>`:''}</div>
-  <div class="vsduelo"><div class="vsl esq">${blocoPT(j.a)}</div><div class="vsx">${j.feito?j.m.g+' x '+j.m.h:'VS'}</div><div class="vsl dir">${blocoPT(j.b)}</div></div>
-  <div class="vsacoes"><button class="btn btn-primary" data-prox>${i+1<lista.length?'Próximo confronto ▶':'Ver a rodada'}</button>${i+1<lista.length?'<button class="btn btn-ghost" data-pular>Pular</button>':''}</div>`;
+  const mais_=i+1<lista.length;
+  o.innerHTML=`<canvas width="${VW}" height="${VH}" aria-label="${esc(cena.comp+' '+cena.fase+': '+j.a.nome+' x '+j.b.nome)}"></canvas>
+  <div class="vsacoes">${lista.length>1?`<small>${i+1} de ${lista.length}</small>`:''}<button class="btn btn-grass" data-video>🎬 Criar vídeo</button><button class="btn btn-primary" data-prox>${mais_?'Próximo ▶':'Ver a rodada'}</button>${mais_?'<button class="btn btn-ghost" data-pular>Pular</button>':''}</div>`;
   document.body.appendChild(o);
-  const seguir=()=>mostrarVS(lista,titulo,i+1);
-  o.onclick=e=>e.target.closest('[data-pular]')?fecharVS():seguir();
-  vsTimer=setTimeout(seguir,4500);
+  const [taca,fa,ea,fb,eb]=await Promise.all([cena.taca,j.a.foto,j.a.escudo,j.b.foto,j.b.escudo].map(carregar));
+  if(!o.isConnected) return;
+  const img={taca,a:{foto:fa,escudo:ea},b:{foto:fb,escudo:eb}}, tela=o.querySelector('canvas'), c=tela.getContext('2d'), bv=o.querySelector('[data-video]');
+  const parado=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let zero=performance.now(), video=null;
+  const rodar=()=>{ quadroVS(c,parado&&!vsGrav?3:(performance.now()-zero)/1000,j,cena,img); vsQuadro=requestAnimationFrame(rodar); };
+  rodar();
+  const seguir=()=>mostrarVS(lista,cena,i+1);
+  vsTimer=setTimeout(seguir,6000);
+  o.querySelector('[data-prox]').onclick=seguir;
+  const pular=o.querySelector('[data-pular]'); if(pular) pular.onclick=fecharVS;
+  const compartilhar=async()=>{
+    if(navigator.canShare&&navigator.canShare({files:[video]})){ try{ await navigator.share({files:[video],title:'Confronto direto'}); }catch(e){ if(e.name!=='AbortError') baixar(); } }
+    else baixar();
+  };
+  const baixar=()=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(video); a.download=video.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); showToast('Vídeo salvo nos downloads.'); };
+  bv.onclick=()=>{
+    clearTimeout(vsTimer);
+    if(video){ compartilhar(); return; }
+    const tipo=window.MediaRecorder&&tela.captureStream&&['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
+    if(!tipo){ showToast('Este navegador não grava vídeo. Abra o app no Chrome.'); return; }
+    const partes=[];
+    try{ vsGrav=new MediaRecorder(tela.captureStream(30),{mimeType:tipo,videoBitsPerSecond:5e6}); }catch(e){ showToast('Não foi possível gravar o vídeo.'); return; }
+    vsGrav.ondataavailable=e=>{ if(e.data.size) partes.push(e.data); };
+    vsGrav.onstop=()=>{ const base=tipo.split(';')[0]; video=new File(partes,'confronto.'+base.split('/')[1],{type:base}); vsGrav=null; bv.disabled=false; bv.textContent='📤 Compartilhar vídeo'; };
+    bv.disabled=true; bv.textContent='⏺ Gravando…'; zero=performance.now(); vsGrav.start();
+    vsTimer=setTimeout(()=>vsGrav&&vsGrav.stop(),6000);
+  };
 }
 
 function renderPart(entrou){
@@ -3942,7 +4033,7 @@ function renderPart(entrou){
   <label class="ptfiltro"><input type="checkbox" id="ptDir" ${ptSoDiretos?'checked':''}> Só confrontos diretos</label>
   ${hist.map(h=>`<h4 class="pth">${h.x.nome}</h4>${h.l.map(j=>cardPT(j,eu)).join('')}`).join('')||'<div class="card">Nenhum resultado ainda.</div>'}`;
   const q=id=>el.querySelector('#'+id);
-  const destacar=()=>{ if(diretos.length) mostrarVS(diretos,r.nome); };
+  const destacar=()=>{ if(diretos.length) mostrarVS(diretos,cenaDe(t,r)); };
   if(q('ptTemp')) q('ptTemp').onchange=e=>{ campId=Number(e.target.value); renderPart(true); };
   q('ptEu').onchange=e=>{ gravarEu(e.target.value); renderPart(true); };
   if(q('ptRodada')) q('ptRodada').onchange=e=>{ ptRod=e.target.value; renderPart(false); const b=el.querySelector('#ptRever'); if(b) b.click(); };
@@ -3970,20 +4061,11 @@ body:has(#view-part.active) .fab{display:none}
 .pth{color:var(--gold);margin:16px 0 0}
 .ptfiltro{display:flex;align-items:center;gap:8px;font-weight:700}
 @keyframes ptbrilho{from{box-shadow:0 0 6px #ffd21f44}to{box-shadow:0 0 22px #ffd21faa}}
-#vsShow{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;overflow:hidden;background:radial-gradient(circle,#2a1070,#04030f 75%);padding:16px;animation:vsfundo .25s}
-.vsraios{position:absolute;inset:-60%;background:repeating-conic-gradient(#ffd21f14 0 9deg,transparent 9deg 18deg);animation:vsgira 18s linear infinite;pointer-events:none}
-.vstopo,.vsduelo,.vsacoes{position:relative;text-align:center}
-.vstopo h2{color:var(--gold);font-size:28px;text-shadow:0 0 18px #ff8a00;animation:vspop .6s .1s both}
-.vsduelo{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;width:100%;max-width:520px}
-.vsl.esq{animation:vsesq .7s .25s cubic-bezier(.2,1.4,.4,1) both}.vsl.dir{animation:vsdir .7s .25s cubic-bezier(.2,1.4,.4,1) both}
-.vsduelo .ptfoto{width:112px;height:112px;border-width:4px;font-size:56px;box-shadow:0 0 30px #ffd21f88}
-.vsduelo .ptmini{width:46px;height:46px}.vsduelo .ptl b{font-size:20px}
-.vsx{font-size:38px;font-weight:900;font-style:italic;color:#fff;text-shadow:0 0 16px var(--pink),0 0 34px var(--pink);animation:vspop .5s .75s both,vstreme .4s 1.25s 3}
-.vsacoes{display:flex;gap:8px}
-@keyframes vsfundo{from{opacity:0}}@keyframes vsgira{to{transform:rotate(360deg)}}
-@keyframes vsesq{from{transform:translateX(-120vw) rotate(-12deg)}}@keyframes vsdir{from{transform:translateX(120vw) rotate(12deg)}}
-@keyframes vspop{from{transform:scale(3);opacity:0}}@keyframes vstreme{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
-@media (prefers-reduced-motion: reduce){.vsraios{display:none}}
+#vsShow{position:fixed;inset:0;z-index:60;background:#02030c}
+#vsShow canvas{width:100%;height:100%;object-fit:contain;display:block}
+.vsacoes{position:absolute;left:8px;right:8px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+.vsacoes small{width:100%;text-align:center;font-weight:700}
+.vsacoes .btn{padding-left:12px;padding-right:12px}
 </style>
 </body>
 </html>
