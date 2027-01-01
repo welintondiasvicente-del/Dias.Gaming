@@ -3898,8 +3898,9 @@ const temEu=(j,eu)=>!!eu&&[j.a,j.b].some(l=>nk(l.nome)===eu);
 const escudoPT=(l,cls)=>l.escudo?img(l.escudo,cls):`<i class="${cls}">🛡️</i>`;
 /* participante: foto dele + clube; máquina: só o escudo do clube */
 function blocoPT(l){
-  if(!l.nome) return `<div class="ptl">${escudoPT(l,'ptclube')}<b>${esc(l.clube)}</b></div>`;
-  return `<div class="ptl"><div class="ptfw">${l.foto?img(l.foto,'ptfoto'):'<i class="ptfoto">👤</i>'}${escudoPT(l,'ptmini')}</div><b>${esc(l.nome)}</b><small>${esc(l.clube)}</small></div>`;
+  const clube=l.escudo?img(l.escudo,'ptgrande'):'<i class="ptgrande">🛡️</i>';
+  const foto=!l.nome?'':l.foto?img(l.foto,'ptpessoa'):'<i class="ptpessoa">👤</i>';
+  return `<div class="ptl"><div class="ptfw">${clube}${foto}</div><b>${esc(l.clube)}</b><small>${esc(l.nome||'máquina')}</small></div>`;
 }
 const placarPT=j=>j.feito?`${j.m.g} x ${j.m.h}${j.m.v?`<small>pên.: ${esc(j.m.v)}</small>`:''}${j.m.pun?'<small>⚖️ decisão</small>':''}`:'VS';
 const cardPT=(j,eu)=>`<div class="card ptj ${forte(j)?'direto':''} ${temEu(j,eu)?'meu':''}">${forte(j)?`<div class="ptselo">${selo(j)}</div>`:''}<div class="ptduelo">${blocoPT(j.a)}<strong>${placarPT(j)}</strong>${blocoPT(j.b)}</div>${j.feito&&(j.a.nome||j.b.nome)?`<button class="btn btn-block" data-res="${j.rid}|${esc(j.a.clube)}" style="margin-top:8px">▶ Ver resultado</button>`:''}</div>`;
@@ -4153,6 +4154,9 @@ body:has(#view-part.active) .fab{display:none}
 .vsacoes{position:absolute;left:8px;right:8px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
 .vsacoes small{width:100%;text-align:center;font-weight:700}
 .vsacoes .btn{padding-left:12px;padding-right:12px}
+.ptj .ptfw{position:relative;display:inline-block}
+.ptj .ptfw .ptgrande{display:flex;align-items:center;justify-content:center;width:84px;height:84px;box-sizing:border-box;padding:8px;border-radius:50%;background:#fff;border:3px solid var(--gold);object-fit:contain;font-style:normal;font-size:42px}
+.ptj .ptfw .ptpessoa{position:absolute;right:-12px;bottom:-4px;display:flex;align-items:center;justify-content:center;width:38px;height:38px;box-sizing:border-box;border-radius:50%;border:2px solid #fff;background:#211a5c;object-fit:cover;font-style:normal}
 </style>
 </body>
 </html>
